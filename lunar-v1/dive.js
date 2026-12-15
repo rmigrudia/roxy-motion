@@ -140,6 +140,7 @@ export async function dive(renderer,images,skyMap){
  u.surge.value=motion.rush;
  u.aspect.value=cam.aspect=aspect;u.p.value=p;u.time.value=t;
  const w=Math.min(1920,canvas.width,Math.round(1300*aspect)),h=Math.round(w/aspect);
+ // Keep the final underwater sample: the composite also reads it after surfacing.
  if(p<1.02){
  water.setSize(w,h);renderer.setRenderTarget(water);
  const rise=S(p,.38,.88),go=S(p,-.18,.58),wide=Math.min(1,aspect*.91);
@@ -147,6 +148,7 @@ export async function dive(renderer,images,skyMap){
  cam.position.set(0,rise*11,16-24*go);
  cam.rotation.set(rise*1.41,0,still?0:.055*Math.sin(p*8));
  for(const {m,x,y,z} of cards){
+ // Even at zero opacity these cards write depth and occlude bubbles.
  m.position.set(x*wide,y+.12*Math.sin(t+z),z);m.rotation.set(.06,-.32*Math.sign(x),.15*Math.sin(z+t*.21+2));
  m.material.uniforms.alpha.value=.91*S(cam.position.z-z,1,6)*(1-S(p,.26,.39));}
  const turn=S(p,.35,.77);
@@ -156,7 +158,7 @@ export async function dive(renderer,images,skyMap){
  g.rotation.set(.11,.2+turn*1.32,.12+turn*.91,'YXZ');
  g.scale.setScalar((.31+.69*wide)*(1-.48*S(p,.57,.88)));u.fade.value=S(p,.07,.22)*(1-S(p,.76,.88));g.visible=p>.07&&p<.99;for(const part of g.children)if(part.isMesh)part.visible=u.fade.value>.001;
  u.whalePos.value.copy(g.position);
- if(g.visible)swim(t+p*6);
+ if(g.visible&&u.fade.value>.001)swim(t+p*6);
  // Pick up the whale as it crosses the shaft of light, then lead its ascent.
  const follow=S(p,.07,.37)*(1-S(p,.71,.92));
  cam.position.x+=g.position.x*.24*follow;
@@ -176,7 +178,9 @@ export async function dive(renderer,images,skyMap){
  cam.fov=55;cam.updateProjectionMatrix();
  const view=plane.update(phase,dt,t*1000,q,motion);
  cam.fov+=view.fov;cam.updateProjectionMatrix();clouds(t,w,h,plane.plane,motion,still,dt);
- renderer.render(sky,cam);
+ // Keep advancing the rig through emergence. Even the tallest wave cannot
+ // expose the sky until -1.44 + 1 + .16*1.68 + .085 + 1.82*b > -.04.
+ if(S(p,.868,1.02)>.024)renderer.render(sky,cam);
  }
  reflectFlight(q,t,cam);
  renderer.setRenderTarget(null);renderer.autoClear=p>=0;if(q<.51)renderer.render(out,cam);renderer.autoClear=true;
@@ -193,12 +197,20 @@ export async function dive(renderer,images,skyMap){
   });
  }
  };
- update.prepare=async()=>{
-  if(renderer.extensions.has('KHR_parallel_shader_compile')){
-   await clouds.prepare();
-   await renderer.compileAsync(sky,cam);
-  }
+ const prepareTarget=target=>{
+  const w=Math.min(1920,canvas.width,Math.round(1300*camAspect()));
+  target.setSize(w,Math.round(w/camAspect()));
+  renderer.initRenderTarget(target);
  };
+ function camAspect(){return innerWidth/innerHeight}
+ update.warmup=[
+  ()=>renderer.compileAsync(sea,cam),
+  ()=>renderer.compileAsync(out,cam),
+  ()=>prepareTarget(water),
+  ()=>renderer.compileAsync(sky,cam),
+  ()=>prepareTarget(air),
+  finale.prepare
+ ];
  update.textures=[clouds.density,...finale.textures];
  return update;
 }

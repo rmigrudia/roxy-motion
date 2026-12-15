@@ -144,6 +144,7 @@ export function ending(renderer,source,sourceCam){
   if(q<.934)return pair.map(({bird})=>bird.position.clone().project(camera));
   if(butterfly.visible)return [butterfly.position.clone().project(camera)];
  };
+ update.prepare=()=>renderer.compileAsync(scene,camera);
  update.textures=[];
  scene.traverse(obj=>{
   const map=obj.material?.uniforms?.image?.value;

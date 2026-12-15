@@ -26,7 +26,7 @@ export async function stratus(sky,cam,renderer,sunset,sea){
  const u={stride:{value:1},wakeOrigin:{value:new T.Vector3()},wakeAxis:{value:new T.Vector3()},wakeForce:{value:0},tip:{value:new T.Vector3()},density:{value:field()},sunset:{value:sunset},sea:{value:sea},image:{value:volume.texture},clock:{value:0},lens:{value:new T.Vector2()},basis:{value:cam.matrixWorld}};
  function quad(scene,fragmentShader,order,transparent=false){
  const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:vert,fragmentShader,transparent,depthWrite:false,depthTest:false}));
- mesh.frustumCulled=false;mesh.renderOrder=order;scene.add(mesh)}
+ mesh.frustumCulled=false;mesh.renderOrder=order;scene.add(mesh);return mesh}
  quad(layer,`precision highp sampler3D;
  uniform sampler3D density;uniform sampler2D sunset,sea;
  uniform vec3 wakeOrigin,wakeAxis;
@@ -70,6 +70,8 @@ export async function stratus(sky,cam,renderer,sunset,sea){
  uniform vec3 tip;
  vec3 blueSea(vec3 ro,vec3 rd){
   float down=max(.008,-rd.y),height=max(.94,ro.y+47.);
+  // Max wave height is .24*1.15/(1-.553) < .62. Fog replaces everything past 215.
+  if(height-.63>215.*down)return vec3(.62,.46,.55);
   float d=height/down;
   vec2 x=ro.xz+rd.xz*d;
   float aerial=smoothstep(4.,17.,height);
@@ -153,7 +155,7 @@ export async function stratus(sky,cam,renderer,sunset,sea){
  gl_FragColor=vec4(light+tr*bg,front);
  }`,-1);
  quad(sky,'uniform sampler2D image;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(image,v).rgb,1.);}',-5);
- quad(sky,'uniform sampler2D image;varying vec2 v;void main(){vec4 a=texture2D(image,v);gl_FragColor=vec4(a.rgb,smoothstep(.06,1.,a.a)*.84);}',1005,true);
+ const foreground=quad(sky,'uniform sampler2D image;varying vec2 v;void main(){vec4 a=texture2D(image,v);gl_FragColor=vec4(a.rgb,smoothstep(.06,1.,a.a)*.84);}',1005,true);
  const film=new URLSearchParams(location.search).has('render');
  let budget=0,frames=0,cost=0,last=-1;
  const update=(time,w,h,plane,motion,still,dt)=>{
@@ -166,6 +168,8 @@ export async function stratus(sky,cam,renderer,sunset,sea){
    }
   }
   last=time;
+  // Front opacity comes exclusively from samples closer than 8 in [-34,-4].
+  foreground.visible=cam.position.y>=-42.1&&cam.position.y<=4.1;
   const above=plane.position.y>-35;
   u.stride.value=film?1:[1.17,1.33,1.5][budget];
   u.wakeOrigin.value.copy(plane.position);
@@ -179,7 +183,13 @@ export async function stratus(sky,cam,renderer,sunset,sea){
   const f=Math.tan(cam.fov*Math.PI/360);u.lens.value.set(f*cam.aspect,f);u.clock.value=time;
   const target=renderer.getRenderTarget();renderer.setRenderTarget(volume);renderer.render(layer,cam);renderer.setRenderTarget(target);
  };
- update.prepare=()=>renderer.compileAsync(layer,cam);
+ // Some drivers finish translating the volume shader on its first actual draw.
+ // Use the existing 1x1 target before the first visible frame, never during scrolling.
+ if(!film){
+  const target=renderer.getRenderTarget();
+  try{renderer.setRenderTarget(volume);renderer.render(layer,cam)}
+  finally{renderer.setRenderTarget(target)}
+ }
  update.density=u.density.value;
  return update;
 }

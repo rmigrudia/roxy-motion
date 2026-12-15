@@ -1,6 +1,6 @@
 import {createPlayback} from './core/playback.js';
 import {placeCamera,applyLens} from './core/camera.js';
-import {createQuality} from './core/quality.js';
+import {createQuality} from './core/quality.js?rev=v56';
 import {createSceneRenderer} from './core/render.js';
 import {installCapture} from './core/capture.js';
 import {createSound} from './audio-controls.js';
@@ -15,7 +15,14 @@ const renderer=new T.WebGLRenderer({antialias:exporting,preserveDrawingBuffer:ex
 const canvas=renderer.domElement;document.body.prepend(canvas);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(24,1,.08,100);
 const loader=new T.TextureLoader();
-const [gl,sky,cloud]=await Promise.all([new GLTFLoader().loadAsync('Luna.glb'),loader.loadAsync('dusk.png'),loader.loadAsync('../assets/orbit-cloud-sea.png')]).catch(e=>{msg.textContent='载入失败，请通过本地预览启动';throw e});
+const full=params.has('sea');
+const [gl,sky,cloud,waterArt,skyArt]=await Promise.all([
+ new GLTFLoader().loadAsync('Luna.glb'),
+ loader.loadAsync('dusk.png'),
+ loader.loadAsync('../assets/orbit-cloud-sea.png'),
+ full?loader.loadAsync('../assets/reliquary-calm-water.png'):null,
+ full?loader.loadAsync('../assets/cloud-sea-reference.png'):null
+]).catch(e=>{msg.textContent='载入失败，请通过本地预览启动';throw e});
 import {solarSystem} from './orbits.js';
 const root=gl.scene;scene.add(root);
 const u={amber:{value:new T.Vector3()},soft:{value:0},travel:{value:0},sky:{value:sky},cloud:{value:cloud},awake:{value:1},t:{value:0},aspect:{value:1}};
@@ -38,8 +45,7 @@ import {flight} from './flight.js';
 import {createPassage} from '../rift-stage.js';
 const tunnel=new T.Scene(),blend={value:0};
 // One GPU texture per artwork across the tunnel, dive and clouds.
-const full=params.has('sea');
-const art=full?await Promise.all([loader.loadAsync('../assets/reliquary-calm-water.png'),cloud,loader.loadAsync('../assets/cloud-sea-reference.png')]):null;
+const art=full?[waterArt,cloud,skyArt]:null;
 const passage=createPassage(tunnel,cam,renderer,blend,art);
 const guide=new T.Scene();
 const fly=flight(guide);
@@ -137,7 +143,7 @@ addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{old=performance.now()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-import {astral} from './astral.js?rev=finish2';
+import {astral} from './astral.js?rev=v56';
 const flow=astral(renderer,recording);
 const renderScenes=createSceneRenderer({renderer,scene,guide,tunnel,cam,blend,u,passage,fly,ocean,motion,flow,reduced,recording});
 function draw(now){
@@ -166,13 +172,20 @@ if(recording)installCapture(canvas,clock,draw);
 if(ocean&&!recording&&new URLSearchParams(location.search).has('autoplay'))toggleMovie(true);
 draw(0);
 if(full&&!recording){
- const queue=[...art,...ocean.textures];
- function prepare(){
-  const map=queue.shift();
-  if(map?.image)renderer.initTexture(map);
-  else if(map&&!map.userData.deferred){map.userData.deferred=true;queue.push(map)}
+ // Submit at most one preparation job per idle frame. Never await on the draw path.
+ const queue=[];
+ const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
+ if(parallel){
+  for(const job of passage.warmup)queue.push(()=>clock.progress<.704&&job());
+ }
+ for(const map of new Set([...art,...ocean.textures])){
+  const upload=()=>{if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)};
+  queue.push(()=>{if(map.image)upload();else queue.push(upload)});
+ }
+ if(parallel)for(const job of ocean.warmup)queue.push(()=>clock.progress<2.268&&job());
+ async function prepare(){
+  try{await queue.shift()()}catch(error){console.warn('Scene preparation skipped',error)}
   if(queue.length)requestAnimationFrame(()=>idle(prepare));
-  else if(clock.progress<2.25)idle(()=>ocean.prepare().catch(console.warn));
  }
  function idle(task){
   if(window.requestIdleCallback)requestIdleCallback(task,{timeout:320});

@@ -85,7 +85,19 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
  addEventListener('pointermove',e=>ptr.set(e.clientX/innerWidth*2-1,1-2*e.clientY/innerHeight));
  addEventListener('pointerleave',()=>ptr.set(0,0));
  let scale=1,frames=0,elapsed=0;
- return {update(p,dt,now,velocity,raw,motion){
+ function resize(aspect){
+  const w=Math.max(1,Math.round(Math.min(innerWidth*devicePixelRatio,1280,900*aspect)*scale)),h=Math.max(1,Math.round(w/aspect));
+  if(base.width!==w||base.height!==h){
+   base.setSize(w,h);frame.setSize(w,h);u.resolution.value.set(w,h);
+  }
+ }
+ return {warmup:[
+  ()=>renderer.compileAsync(rear,cam),
+  ()=>renderer.compileAsync(front,cam),
+  ()=>renderer.compileAsync(scene,main),
+  ()=>{resize(main.aspect);renderer.initRenderTarget(base)},
+  ()=>{resize(main.aspect);renderer.initRenderTarget(frame)}
+ ],update(p,dt,now,velocity,raw,motion){
   display.visible=!raw&&(memories?p>.092&&p<.416:p>.18&&p<.401);
   if(!display.visible){u.rush.value=0;return;}
   elapsed+=dt;
@@ -96,8 +108,8 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
    frames=0;elapsed=0;
   }
   const aspect=main.aspect,still=reduced.matches;
-  const w=Math.max(1,Math.round(Math.min(innerWidth*devicePixelRatio,1280,900*aspect)*scale)),h=Math.max(1,Math.round(w/aspect));
-  base.setSize(w,h);frame.setSize(w,h);u.resolution.value.set(w,h);
+  resize(aspect);
+  const {width:w,height:h}=base;
   u.p.value=p;u.aspect.value=aspect;u.time.value=still?0:now*.001;
   const sprint=S(p,.264,.318);
   const distance=3+S(p,.16,.32)*17+sprint*84+S(p,.31,.401)*65;

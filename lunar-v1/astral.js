@@ -136,7 +136,11 @@ export function astral(renderer,recording){
   if(a?.width===w&&a.height===h)return;
   for(const rt of [a,b,p,q,div])rt?.dispose();
   vars.px.set(1/w,1/h);vars.metric.set(aspect,1);
-  [a,b,p,q,div]=Array.from({length:5},()=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false}));
+  // Pressure uses R only, divergence/curl use RG. Keep half-float precision.
+  const buffer=format=>new T.WebGLRenderTarget(w,h,{format,type:T.HalfFloatType,depthBuffer:false});
+  const narrow=renderer.extensions.has('EXT_color_buffer_float');
+  const pressure=narrow?T.RedFormat:T.RGBAFormat;
+  [a,b,p,q,div]=[buffer(T.RGBAFormat),buffer(T.RGBAFormat),buffer(pressure),buffer(pressure),buffer(narrow?T.RGFormat:T.RGBAFormat)];
   un.divMap.value=div.texture;
   life=0;
  }

@@ -1,4 +1,8 @@
-# 星核月冕 · V5.5 工程入口
+# 星核月冕 · V5.6 工程入口
+
+[本轮改动及复测方法](lunar-v1/V5.6-性能与验收.md) · [V5.5 与 V5.6 实测对照](lunar-v1/qa/v56/index.html)
+
+正式入口、故事时间、画质档位和控制方式沿用 V5.5。下方历史测试数据对应 V5.5。
 
 进入 lunar-v1，双击 Preview.cmd。完整故事为 /lunar-v1/?sea，模型预览为 /lunar-v1/。根目录 index.html 是早期镜头试验，保留以便对照。网站不需要在线服务或账号，预览要用 HTTP。
 
@@ -28,7 +32,7 @@
 - py -3 qa/report.py 校验本机新旧图片，生成 proof/V55.html。全新克隆需先从 v5.4-baseline 恢复旧工程，在单独的临时 QA 目录中重新采集旧画面。旧 PNG 在本机 proof/baseline，Git 中只存参考哈希。
 - node qa/run.cjs export 输出带时间戳的 MP4，默认 1920×1080、30 fps。可用 ROXY_OUTPUT 指定新文件名。proof 中间帧与音轨会复用，勿并发导出。
 
-## 结果与边界
+## V5.5 历史结果与边界
 
 旧基线 8c25ff6，新版标签 v5.5。原目录外的 roxy-backup-v55/original.zip 是修改前 648 文件的快照。baseline.bundle 是可还原源码的 Git 包。恢复时另建目录，勿覆盖当前工作区。
 

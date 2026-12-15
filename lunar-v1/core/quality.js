@@ -1,7 +1,7 @@
 export function createQuality(renderer,cam,u,exporting){
   const canvas=renderer.domElement;
   // Adapt the live pixel budget only after sustained slow frames. Keep film frames fixed.
-  let tier=0,elapsed=0,frames=0,fast=0,cooldown=0;
+  let tier=0,elapsed=0,frames=0,fast=0,cooldown=0,worst=0;
   function size(){
     cam.aspect=u.aspect.value=innerWidth/innerHeight;
     cam.updateProjectionMatrix();
@@ -14,15 +14,19 @@ export function createQuality(renderer,cam,u,exporting){
   function adapt(dt){
     if(exporting||document.hidden||dt<=0)return;
     if(cooldown>0){cooldown-=dt;return}
-    elapsed+=dt;frames++;
+    elapsed+=dt;frames++;worst=Math.max(worst,dt);
     if(elapsed<.85)return;
-    const avg=elapsed/frames;
-    elapsed=frames=0;
+    // A single compilation stall should not trigger a framebuffer rebuild.
+    const avg=(elapsed-worst)/Math.max(1,frames-1);
+    elapsed=frames=worst=0;
     fast=avg<.018?fast+1:0;
     const next=avg>.024?Math.min(3,tier+1):fast>=7?Math.max(0,tier-1):tier;
     if(next!==tier){tier=next;fast=0;cooldown=1.4;size()}
   }
-  addEventListener('resize',size);
+  let resizeFrame=0;
+  addEventListener('resize',()=>{
+    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;size()});
+  });
   size();
   return adapt;
 }
