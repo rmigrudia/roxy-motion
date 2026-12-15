@@ -1,3 +1,8 @@
+import {createPlayback} from './core/playback.js';
+import {placeCamera,applyLens} from './core/camera.js';
+import {createQuality} from './core/quality.js';
+import {createSceneRenderer} from './core/render.js';
+import {installCapture} from './core/capture.js';
 import {createSound} from './audio-controls.js';
 import {grade} from '../lumen.js';
 import * as T from '../vendor/three.js';
@@ -45,7 +50,6 @@ if(ocean){
  document.querySelector('header small').textContent='ROXY  /  海的另一面';
  document.querySelector('#tip').textContent='滚动跟随　·　H 隐藏界面';
 }
-let progress=ocean?({'#memory':1.47,'#whale':1.81,'#up':2.13,'#air':2.48,'#drop':2.903,'#skim':3.635,'#mirror':4.066,'#duet':4.783,'#burst':4.927,'#kiss':4.829,'#blue':3.286,'#heart':4.99,'#gallery':galleryStart,'#spiral':7.45,'#end':storyEnd}[location.hash]||0):location.hash==='#memory'?3400/2400:0,goal=progress;
 // Distort the outer ridge only, preserving the portal lip and suspension point.
 const pivot=root.getObjectByName('Pivot');
 const ridge=root.getObjectByName('Luna').geometry;
@@ -75,21 +79,29 @@ function sync(){
  }
 }
 function preset(i){
- clearTimeout(snapTimer);
- goal=0;view=i;target=views[i].slice();sync();
+ clock.rewind();
+ view=i;target=views[i].slice();sync();
 }
 buttons.forEach((b,i)=>b.onclick=()=>preset(i));
 $('#day').onclick=()=>{awake=1;sync()};$('#sleep').onclick=()=>{awake=0;sync()};
 $('#track').onclick=()=>{tracks=!tracks;sync()};$('#clay').onclick=()=>{plain=!plain;sync()};
 $('#reset').onclick=()=>{
- motion.reset();
- seconds=progress=0;
+ clock.reset();
  awake=1;tracks=true;plain=false;
  preset(0);
  pose=target.slice();
- music?.resume(true);
- play.textContent='▶ 自动播放';
 };
+const adapt=createQuality(renderer,cam,u,exporting);
+sync();
+let old=0;
+const recording=new URLSearchParams(location.search).has('render')&&!!ocean;
+import {gravity} from './gravity.js?rev=finish2';
+const motion=gravity();
+const play=$('#play');
+play.hidden=!ocean;
+const music=ocean&&!recording?createSound():null;
+const clock=createPlayback({ocean,recording,motion,music,play,getView:()=>view,preset});
+const {pauseMovie,toggleMovie}=clock;
 const touch=new Map();const gap=()=>{const [a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 function zoom(k){target[5]=T.MathUtils.clamp(target[5]*k,.64,5.8);view=-1;sync()}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);touch.set(e.pointerId,e)};
@@ -97,86 +109,18 @@ canvas.onpointermove=e=>{
  const last=touch.get(e.pointerId);if(!last)return;
  const g=touch.size===2?gap():0;touch.set(e.pointerId,e);
  if(ocean){
-  if(touch.size===1&&(e.pointerType==='touch'||(progress>5.04&&progress<7.7)))scrub((last.y-e.y)*3);
+  if(touch.size===1&&(e.pointerType==='touch'||(clock.progress>5.04&&clock.progress<7.7)))clock.scrub((last.y-e.y)*3);
   return;
  }
- if(g){goal=0;zoom(gap()/g);return}
- if(e.pointerType==='touch'){scrub((last.y-e.y)*3);return}
- goal=0;
+ if(g){clock.rewind();zoom(gap()/g);return}
+ if(e.pointerType==='touch'){clock.scrub((last.y-e.y)*3);return}
+ clock.rewind();
  target[0]-=(e.x-last.x)*.32;target[1]=T.MathUtils.clamp(target[1]+(e.y-last.y)*.25,-72,72);view=-1;sync()
 };
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>touch.delete(e.pointerId);
-let snapTimer;
-function scrub(delta){
- clearTimeout(snapTimer);
- if(document.querySelector('.reel-detail[open]'))return;
- if(view!==0)preset(0);
- goal=T.MathUtils.clamp(goal+delta/2400,0,ocean?storyEnd:1.68);
- if(ocean&&goal>=galleryStart&&goal<=galleryEnd){
-  const slot=(goal-galleryStart)/galleryStep;
-  const nearest=Math.round(slot);
-  snapTimer=setTimeout(()=>{
-   if(goal<galleryStart||goal>galleryEnd)return;
-   const index=Math.abs(slot-nearest)>.11?(delta>0?Math.ceil(slot):Math.floor(slot)):nearest;
-   goal=galleryStart+galleryStep*index;
-  },220);
- }
-}
-canvas.onwheel=e=>{e.preventDefault();if(e.ctrlKey){if(ocean)return;goal=0;zoom(Math.exp(-e.deltaY*.001))}else scrub(e.deltaY*(e.deltaMode===1?30:1))};
+canvas.onwheel=e=>{e.preventDefault();if(e.ctrlKey){if(ocean)return;clock.rewind();zoom(Math.exp(-e.deltaY*.001))}else clock.scrub(e.deltaY*(e.deltaMode===1?30:1))};
 
 canvas.ondblclick=()=>document.body.classList.toggle('clean');
-// Adapt the live pixel budget only after sustained slow frames. Keep film frames fixed.
-let tier=0,elapsed=0,frames=0,fast=0,cooldown=0;
-function size(){
- cam.aspect=u.aspect.value=innerWidth/innerHeight;
- cam.updateProjectionMatrix();
- const budget=[1650000,1170000,835000,620000][tier];
- const pixelRatio=exporting?Math.min(devicePixelRatio,2,2400/innerWidth):
-  Math.min(devicePixelRatio,1.75,1920/innerWidth,Math.sqrt(budget/(innerWidth*innerHeight)));
- if(canvas.width!==Math.floor(innerWidth*pixelRatio)||canvas.height!==Math.floor(innerHeight*pixelRatio))renderer.setDrawingBufferSize(innerWidth,innerHeight,pixelRatio);
- canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';
-}
-function adapt(dt){
- if(exporting||document.hidden||dt<=0)return;
- if(cooldown>0){cooldown-=dt;return}
- elapsed+=dt;frames++;
- if(elapsed<.85)return;
- const avg=elapsed/frames;
- elapsed=frames=0;
- fast=avg<.018?fast+1:0;
- const next=avg>.024?Math.min(3,tier+1):fast>=7?Math.max(0,tier-1):tier;
- if(next!==tier){tier=next;fast=0;cooldown=1.4;size()}
-}
-addEventListener('resize',size);size();sync();
-import {duration,sample,seek,galleryStart,galleryStep,galleryEnd,storyEnd} from './movie.js';
-const recording=new URLSearchParams(location.search).has('render')&&!!ocean;
-import {gravity} from './gravity.js?rev=finish2';
-const motion=gravity();
-let playing=false,seconds=0,old=0;
-const play=$('#play');
-play.hidden=!ocean;
-const music=ocean&&!recording?createSound():null;
-function pauseMovie(event){
- if(event)music?.resume();
- if(!playing)return;
- if(!event)music?.pause();
- playing=false;
- play.textContent=seconds>=duration?'↻ 重播':'▶ 继续播放';
- play.setAttribute('aria-pressed','false');
-}
-function toggleMovie(restart=false){
- if(!ocean||document.querySelector('.reel-detail[open]'))return;
- if(playing&&!restart)return pauseMovie();
- clearTimeout(snapTimer);
- if(restart||progress>=storyEnd-.0001)seconds=0;
- else if(Math.abs(sample(seconds)-progress)>.00001)seconds=seek(progress);
- if(view!==0)preset(0);
- motion.reset();goal=progress=sample(seconds);
- music?.resume(seconds===0);
- playing=true;
- play.textContent='Ⅱ 暂停';
- play.setAttribute('aria-pressed','true');
-}
 play.onclick=()=>toggleMovie();
 canvas.addEventListener('pointerdown',pauseMovie,true);
 canvas.addEventListener('wheel',pauseMovie,true);
@@ -195,98 +139,30 @@ document.addEventListener('visibilitychange',()=>{old=performance.now()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 import {astral} from './astral.js?rev=finish2';
 const flow=astral(renderer,recording);
+const renderScenes=createSceneRenderer({renderer,scene,guide,tunnel,cam,blend,u,passage,fly,ocean,motion,flow,reduced,recording});
 function draw(now){
- let actors;
  const dt=!recording&&document.hidden?0:Math.max(0,Math.min(.08,(now-old)/1000));old=now;
  adapt(dt);
  const k=reduced.matches?1:1-Math.exp(-dt*(recording?10:12));
- pose=pose.map((p,i)=>T.MathUtils.lerp(p,target[i],k));
  u.awake.value+=(awake-u.awake.value)*k;
- if(recording)u.t.value=seconds;
+ if(recording)u.t.value=clock.seconds;
  else if(!reduced.matches)u.t.value+=dt;
  orbit(u.t.value,tracks&&!plain);
  root.position.y=.052*Math.sin(u.t.value*1.05);
  pivot.rotation.z=.054*Math.sin(u.t.value*1.45);
- const [az,el,x,y,z,mag]=pose,a=az*Math.PI/180,e=el*Math.PI/180;
- const d=Math.max(9.35,11.9/cam.aspect)/(.425*mag);
- cam.position.set(x+d*Math.sin(a)*Math.cos(e),y+d*Math.sin(e),z+d*Math.cos(a)*Math.cos(e));
- cam.lookAt(x,y,z);
- const previous=progress;
- if(playing||recording){
-  if(!recording)seconds=Math.min(duration,seconds+dt);
-  progress=goal=sample(seconds);
-  if(seconds>=duration)pauseMovie();
- }
- const change=(goal-progress)*k;
- if(!playing&&!recording){
-  if(ocean&&!reduced.matches&&view===0)progress=motion.advance(progress,goal,dt);
-  else progress+=change;
- }
- if(Math.abs(progress-goal)<.0001)progress=goal;
- if(ocean&&!playing&&!recording){
-  const text=progress>=storyEnd-.0001?'↻ 重播':progress===0&&seconds===0?'▶ 自动播放':'▶ 继续播放';
-  if(play.textContent!==text)play.textContent=text;
- }
+ pose=placeCamera(cam,pose,target,k);
+ const previous=clock.advance(dt,k,reduced.matches);
+ const {progress,seconds,playing}=clock;
  motion.update(progress,previous,dt,reduced.matches||plain||view!==0,!playing&&!recording);
  if(params.has("motionTest"))canvas.dataset.motion=JSON.stringify([progress,0,motion.roll,motion.rush]);
  u.soft.value=motion.focus*1.7;
- cam.fov=24+motion.rush*4.2*motion.focus;
- cam.updateProjectionMatrix();
- // Hold the ripple in view as the glass corridor takes over.
- const flightP=Math.min(progress,.82);
- blend.value=T.MathUtils.smoothstep(progress,.704,.843);
- const phase=.22+.144*T.MathUtils.clamp((progress-.704)/.976,0,1);
- const depth=progress-1.4;
- document.body.classList.toggle('in-gallery',progress>5.04&&progress<7.7);
- if(ocean&&progress<=3.93)$('#epilogue').style.opacity=0;
- if(ocean)document.body.classList.toggle('diving',progress>.84);
- if(!ocean||depth<0){
- passage.update(progress>.63?phase:0,dt,now,(progress-previous)*.148/Math.max(dt,.001),false,motion);
- if(blend.value<1){
- const guideActor=fly(cam,flightP,u.t.value,reduced.matches,plain,motion);
- motion.frame(cam,1-T.MathUtils.smoothstep(progress,.08,.46)+T.MathUtils.smoothstep(progress,.52,.71));
- if(guideActor)guideActor.getWorldPosition(u.amber.value);
- u.travel.value=flightP;
- renderer.render(scene,cam);
- if(progress>0&&!plain){
-  renderer.autoClear=false;
-  if(progress>.57)renderer.clearDepth();
-  renderer.render(guide,cam);
-  if(guideActor)actors=[guideActor.position.clone().project(cam)];
-  renderer.autoClear=true;
- }
- }
- if(blend.value>0){
-  renderer.autoClear=blend.value===1;
-  renderer.render(tunnel,cam);
-  renderer.autoClear=true;
- }
- }
- if(ocean&&depth>-.18)actors=ocean(depth,u.t.value,dt,cam.aspect,reduced.matches,motion);
- flow(progress,u.t.value,dt,playing||recording,actors,reduced.matches||plain,motion.drift);
- const stagePan=actors?.length?(actors[0].x+(actors[1]?.downstream?actors[1].x:actors[0].x))*.5:0;
+ applyLens(cam,motion);
+ const stagePan=renderScenes(progress,previous,dt,now,plain,playing);
  if(recording)window.stagePan=stagePan;
  else music?.update(progress,seconds,playing,stagePan,(progress-previous)/Math.max(.001,dt));
  if(!recording)requestAnimationFrame(draw);
 }
-if(recording){
- document.body.classList.add('clean');
- const output=document.createElement('canvas'),ctx=output.getContext('2d');
- output.width=canvas.width;output.height=canvas.height;
- window.movieDuration=duration;
- window.renderFrame=t=>{
-  seconds=t;draw(t*1000);
-  const label=$('#epilogue'),alpha=Number(label.style.opacity);
-  if(!alpha)return canvas.toDataURL('image/jpeg',.96);
-  ctx.drawImage(canvas,0,0);
-  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#fff0dd';ctx.textAlign='center';
-  const style=getComputedStyle(label);
-  ctx.font=style.fontSize+' serif';ctx.letterSpacing=style.letterSpacing;
-  ctx.shadowBlur=15;ctx.shadowColor='#ffb8cf';
-  ctx.fillText(label.textContent,canvas.width/2,canvas.height*.75+parseFloat(style.fontSize));
-  ctx.restore();return output.toDataURL('image/jpeg',.96);
- };
-}
+if(recording)installCapture(canvas,clock,draw);
 if(ocean&&!recording&&new URLSearchParams(location.search).has('autoplay'))toggleMovie(true);
 draw(0);
 if(full&&!recording){
@@ -296,7 +172,7 @@ if(full&&!recording){
   if(map?.image)renderer.initTexture(map);
   else if(map&&!map.userData.deferred){map.userData.deferred=true;queue.push(map)}
   if(queue.length)requestAnimationFrame(()=>idle(prepare));
-  else if(progress<2.25)idle(()=>ocean.prepare().catch(console.warn));
+  else if(clock.progress<2.25)idle(()=>ocean.prepare().catch(console.warn));
  }
  function idle(task){
   if(window.requestIdleCallback)requestIdleCallback(task,{timeout:320});
