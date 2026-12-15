@@ -13,3 +13,4 @@ __pycache__/
 /*-check.json
 /perf-*.json
 /lunar-v1/proof/
+/dist/

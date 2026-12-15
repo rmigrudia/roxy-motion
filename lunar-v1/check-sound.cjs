@@ -1,11 +1,12 @@
+const {chrome,base}=require('./qa/local.cjs');
 const {chromium}=require('../.qa-tools/node_modules/playwright-core');
 (async()=>{
-const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
+const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
 try{
  const p=await b.newPage({viewport:{width:960,height:540}});
  p.on('pageerror',e=>{console.error(e);process.exitCode=1});
  await p.addInitScript(()=>{window.AudioContext=class extends AudioContext{constructor(){super();window.ac=this}}});
- await p.goto('http://127.0.0.1:18773/lunar-v1/?sea&sound1');
+ await p.goto(base+'?sea&sound1');
  await p.waitForSelector('canvas[data-ready=yes]');
  const click=s=>p.click(s);
  const check=async state=>{

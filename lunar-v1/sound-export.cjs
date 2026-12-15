@@ -1,11 +1,12 @@
+const {chrome,base}=require('./qa/local.cjs');
 const {chromium}=require('../.qa-tools/node_modules/playwright-core');
 const {execFileSync}=require('child_process'),fs=require('fs');
 (async()=>{
  const ff=execFileSync('py',['-3','-c','import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())'],{encoding:'utf8'}).trim();
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:chrome});
  try{
  const p=await browser.newPage();
- await p.goto('http://127.0.0.1:18773/lunar-v1/movie.js');
+ await p.goto(base+'movie.js');
  const length=await p.evaluate(async pan=>{
   const {score}=await import('./sound.js'),{sample,duration}=await import('./movie.js');
   const ctx=new OfflineAudioContext(2,44100*duration,44100),s=score(ctx);
@@ -30,5 +31,5 @@ const {execFileSync}=require('child_process'),fs=require('fs');
  }
  fs.writeFileSync('proof/v4.pcm',Buffer.concat(chunks));
  }finally{await browser.close()}
- execFileSync(ff,['-loglevel','error','-y','-f','s16le','-ar','44100','-ac','2','-i','proof/v4.pcm','-i','proof/v4-picture.mp4','-map','1:v','-map','0:a','-c:v','copy','-c:a','aac','-b:a','192k','-af','loudnorm=I=-17:TP=-1.5:LRA=11','-ar','48000','-movflags','+faststart','Roxy-Ocean-V4.mp4']);
+ execFileSync(ff,['-loglevel','error','-y','-f','s16le','-ar','44100','-ac','2','-i','proof/v4.pcm','-i','proof/v4-picture.mp4','-map','1:v','-map','0:a','-c:v','copy','-c:a','aac','-b:a','192k','-af','loudnorm=I=-17:TP=-1.5:LRA=11','-ar','48000','-movflags','+faststart',process.env.ROXY_OUTPUT || 'Roxy-Ocean-'+Date.now()+'.mp4']);
 })().catch(e=>{console.error(e);process.exitCode=1})

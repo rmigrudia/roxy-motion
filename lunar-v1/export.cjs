@@ -1,14 +1,16 @@
+const {chrome,base}=require('./qa/local.cjs');
 const {chromium}=require('../.qa-tools/node_modules/playwright-core');
 const {spawn,execFileSync}=require('child_process');
 const {once}=require('events');
 const width=+(process.argv[2]||1920), fps=+(process.argv[3]||30);
 (async()=>{
+ require('fs').mkdirSync('proof',{recursive:true});
  const ff=execFileSync('py',['-3','-c','import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())'],{encoding:'utf8'}).trim();
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
  try{
  const p=await browser.newPage({viewport:{width,height:width*9/16}});
  p.on('pageerror',console.error);p.on('console',m=>{if(m.type()==='error')console.error(m.text())});
- await p.goto('http://127.0.0.1:18773/lunar-v1/?sea&render=1');
+ await p.goto(base+'?sea&render=1');
  await p.waitForSelector('canvas[data-ready]');
  await p.waitForLoadState('networkidle');
  const pan=[];

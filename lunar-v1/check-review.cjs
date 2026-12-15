@@ -1,13 +1,14 @@
+const {chrome,base}=require('./qa/local.cjs');
 const {chromium}=require('../.qa-tools/node_modules/playwright-core');
 const assert=require('node:assert/strict');
 (async()=>{
- const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
+ const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
  try{
  const p=await b.newPage({viewport:{width:800,height:450}});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
- const url='http://127.0.0.1:18773/lunar-v1/?sea&motionTest';
+ const url=base+'?sea&motionTest';
  const load=async suffix=>{await p.goto(url+suffix);await p.waitForSelector('canvas[data-ready=yes]')};
  await load('#gallery');
  const result=await p.evaluate(async()=>{
