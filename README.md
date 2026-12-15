@@ -1,0 +1,37 @@
+# 星核月冕 · V5.5 工程入口
+
+进入 lunar-v1，双击 Preview.cmd。完整故事为 /lunar-v1/?sea，模型预览为 /lunar-v1/。根目录 index.html 是早期镜头试验，保留以便对照。网站不需要在线服务或账号，预览要用 HTTP。
+
+## 文件地图
+
+| 位置 | 用途 |
+| --- | --- |
+| lunar-v1/index.html、viewer.js | 页面、素材初始化、手势与主循环 |
+| lunar-v1/core/playback.js、movie.js | 播放状态和吸附、86 秒时间轴 |
+| lunar-v1/core/camera.js、gravity.js | 基础相机、视野、滚动惯性。场景内部跟随仍由原场景控制 |
+| lunar-v1/core/render.js、quality.js、capture.js | 合成顺序、像素预算、逐帧导出 |
+| lunar-v1/qa/runtime.json | 正式故事依赖清单，含上级目录的共享代码和素材 |
+| assets、vendor、根目录的 rift、night、heart、lumen 等文件 | 新旧版共用，按清单取用，不能整体移除 |
+| before-*、main-before-*、早期实验和录屏 | 原路径保留，正式包排除 |
+| lunar-v1/proof、dist | 本机生成的验收证据、静态包，不进入 Git |
+
+[分镜与历史导览](lunar-v1/工程导览与代码审查.md) 记录的是重构前状态。现行职责以本页为准。声画设计、默认流彩、模型、故事时间和画质档位沿用旧版。没有加入回访、引导和章节菜单。
+
+## 工具
+
+在 lunar-v1 目录运行。需要 Node、Chrome 和 Python 3。全新克隆先在根目录 .qa-tools 执行 npm ci。Chrome 可执行文件可通过 ROXY_CHROME 指定。导出另需 Python 的 imageio_ffmpeg。qa/run.cjs 自动开关独立的回环服务，无需预先占用 18773。
+
+- node qa/run.cjs 运行互动回归、兼容性、音效和模型预览。
+- node qa/visual.cjs 在 Chrome 以固定随机种子抽取两种尺寸的 29 个时刻。画布 PNG 与含字幕的导出 JPEG 分别比对 SHA-256。失败时查 proof/current/results.json。显卡、字体、浏览器版本变化可能影响哈希，勿直接覆盖基准。
+- py -3 qa/package.py 按已验证的 runtime.json 生成 dist 下的新目录和 ZIP。只使用完整目录做静态托管。新增条件加载素材时必须更新清单并复测。node qa/visual.cjs verify 路径 可核对解压后的目录，另设 ROXY_ROOT 为绝对目录后运行 node qa/run.cjs 可验证交互。
+- node qa/perf.cjs 模拟九段滚轮操作，结果在 proof/after.json。附加旧版项目根路径会写入 proof/before.json。qa 中的四份 JSON 保留本次原始读数，run1 为第一轮，其余为第二轮。
+- py -3 qa/report.py 校验本机新旧图片，生成 proof/V55.html。全新克隆需先从 v5.4-baseline 恢复旧工程，在单独的临时 QA 目录中重新采集旧画面。旧 PNG 在本机 proof/baseline，Git 中只存参考哈希。
+- node qa/run.cjs export 输出带时间戳的 MP4，默认 1920×1080、30 fps。可用 ROXY_OUTPUT 指定新文件名。proof 中间帧与音轨会复用，勿并发导出。
+
+## 结果与边界
+
+旧基线 8c25ff6，新版标签 v5.5。原目录外的 roxy-backup-v55/original.zip 是修改前 648 文件的快照。baseline.bundle 是可还原源码的 Git 包。恢复时另建目录，勿覆盖当前工作区。
+
+两轮测试的次序为旧新、新旧。Chrome 158，Intel UHD，1920×1080 窗口，每段约 1.4 秒，记录实际动画帧回调间隔，未锁定内部渲染分辨率。两版破水的最大帧间隔均超过 200 ms，隧道也有同类长帧。软硬件负载与动态降档使结果不能用于推断固定帧率或重构加速比。优先检查首次着色器编译、海天叠化时两套渲染目标和分辨率调整，尚未确定根因。
+
+画面一致性仅覆盖采样时刻及所测环境。未做实体手机或整片逐帧对比。未上传或上线。

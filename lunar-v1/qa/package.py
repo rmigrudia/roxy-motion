@@ -21,4 +21,4 @@ with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED) as z:
         z.write(target, name)
     (build/'index.html').write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./lunar-v1/?sea">',encoding='utf8')
     z.write(build/'index.html','index.html')
-print(build)
+print('../dist/'+build.name)

@@ -2,7 +2,7 @@ const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const baseline=process.argv[2]==='baseline';
-const root=baseline?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
+const root=process.argv[3]?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
 const output=path.resolve(__dirname,'../proof',baseline?'baseline':'current');
 const reference=path.join(__dirname,'reference.json');
 if(baseline&&fs.existsSync(reference))throw Error('Baseline already exists');
@@ -48,7 +48,7 @@ async function capture(url){
   const changes=[...new Set([...Object.keys(ref.frames),...Object.keys(frames)])].filter(k=>json(ref.frames[k])!==json(frames[k]));
   fs.writeFileSync(path.join(output,'results.json'),json({...result,changes}));
   if(changes.length)throw Error('Different frames: '+changes.join(', '));
-  fs.writeFileSync(path.join(__dirname,'runtime.json'),json(manifest));
+  if(!process.argv[3])fs.writeFileSync(path.join(__dirname,'runtime.json'),json(manifest));
  }
  console.log(info,Object.keys(frames).length,'frames',baseline?'captured':'matched');
  }finally{await b.close()}

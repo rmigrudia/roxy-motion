@@ -22,4 +22,3 @@ for port in (18773, 18774, 18775, 0):
         webbrowser.open(f'http://127.0.0.1:{server.server_port}/lunar-v1/?sea&v55')
         server.serve_forever()
     break
-

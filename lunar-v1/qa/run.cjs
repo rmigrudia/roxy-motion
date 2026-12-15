@@ -9,7 +9,7 @@ const scripts={
  export:['export.cjs'],sound:['sound-export.cjs']
 };
 if(!Object.hasOwn(scripts,mode))throw Error('Expected test, export or sound');
-serve(path.resolve(cwd,'..'),async url=>{
+serve(process.env.ROXY_ROOT||path.resolve(cwd,'..'),async url=>{
  for(const file of scripts[mode]){
   console.log(file);
   await new Promise((ok,fail)=>{

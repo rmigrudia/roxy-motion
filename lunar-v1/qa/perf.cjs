@@ -2,7 +2,8 @@ const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'../..');
-const out=path.join(__dirname,process.argv[2]?'before.json':'after.json');
+const out=path.resolve(__dirname,'../proof',process.argv[2]?'before.json':'after.json');
+fs.mkdirSync(path.dirname(out),{recursive:true});
 const segments=[['月冕',0,.63],['隧道',.88,1.29],['深海',1.5,2.12],['破水',2.21,2.48],['云海',2.5,3.19],['海面',3.3,3.91],['双机',4.1,4.94],['相册',5.24,6.68],['收尾',7,7.82]];
 serve(root,async url=>{
  const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
