@@ -1,0 +1,14 @@
+/* Story layout on compact screens */
+@media(max-width:800px){
+.story header small{display:none}
+.story #fluidPanel{top:calc(3vh + 90px)}
+.story footer,.story.in-gallery footer{justify-content:center;bottom:max(3vh,env(safe-area-inset-bottom))}
+.story #sound{bottom:calc(3vh + 108px);right:3vw}
+.story .reel-label{bottom:calc(3vh + 114px)}
+}
+@media(max-height:480px){
+.story header b{display:none}
+.story #sound{left:3vw;right:auto;bottom:3vh}
+}.story.diving #sound{bottom:calc(3vh + 56px)}
+@media(min-width:801px) and (min-height:481px){.story.diving #sound{bottom:calc(4vh + 62px)}}
+@media(max-height:480px){.story #sound{bottom:calc(3vh + 108px)}.story.diving #sound{bottom:3vh}}

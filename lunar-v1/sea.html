@@ -1,0 +1,38 @@
+<!doctype html><meta charset=utf-8><link rel="icon" href="data:,"><title>海的另一面 · 分镜研究</title><style>body{margin:3vw;background:#060f1a;color:#ffdfab;font:14px system-ui}main{display:grid;grid-template-columns:1fr 1fr;gap:2vw}canvas{width:100%;cursor:zoom-in}h1{font:26px serif;letter-spacing:5px}p{color:#a5bccb}canvas:fullscreen{object-fit:contain;background:#061020}@media(max-width:800px){main{display:block}}</style><h1>海的另一面</h1><p>ROXY　 /　 色彩分镜　　点击画面放大 · Esc 返回</p><main></main><script type=module>
+const pics=await Promise.all(['reliquary-calm-water','orbit-cloud-sea','cloud-sea-reference'].map(async n=>{let i=new Image;i.src='../assets/'+n+'.png';await i.decode();return i}))
+let seed=721,R=()=>((seed=seed*16807%2147483647)/2147483647),tau=Math.PI*2
+for(let j=0;j<4;j++){
+let box=document.createElement('section'),a=document.createElement('canvas');a.width=1600;a.height=900;box.append(a);box.insertAdjacentHTML('beforeend','<p>0'+(j+1)+'　'+['沉入记忆　 /　平视','星河鲸　 /　贴近腹部仰拍','追光　 /　仰望水面','破水　 /　跟随纸飞机'][j]+'</p>');document.querySelector('main').append(box);a.onclick=()=>a.requestFullscreen()
+let c=a.getContext('2d'),F=(s)=>c.fillStyle=s
+function dot(x,y,r,color){c.beginPath();c.arc(x,y,r,0,tau);F(color);c.fill()}
+function grad(g,...colors){colors.forEach((v,k)=>g.addColorStop(k/(colors.length-1),v));return g}
+function glow(x,y,r,color){dot(x,y,r,grad(c.createRadialGradient(x,y,0,x,y,r),color,color.slice(0,7)+'00'))}
+function path(d,color){F(color);c.fill(new Path2D(d))}
+function foam(n){for(let i=0;i<n;i++){let x=R()*1600,y=R()*900,r=1+R()**6*15;if(Math.abs(x-800)<470&&r>3)continue;c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle='#c2ffff55';c.stroke();dot(x-r*.4,y-r*.59,r*.21,'#fffffaba')}}
+if(j<3){
+F(grad(c.createLinearGradient(0,0,0,900),j===2?'#71fae4':'#08648b','#05375c','#020d29','#01051a'));c.fillRect(0,0,1600,900)
+let x=j==1?1150:800;glow(x,0,930,j===2?'#ffe7b6':'#4bffeebb')
+for(let i=0;i<110;i++){let b=x+(R()-.5)*1100,k=(b-x)*1.5-270;c.filter='blur(11px)';path('M'+b+' 0 l'+(R()*55)+' 0 L'+(b+k)+' 900Z',grad(c.createLinearGradient(0,0,0,800),'#beffff14','#63fcff00'))}c.filter='none'
+if(j==2){c.save();c.beginPath();c.ellipse(800,110,625,242,0,0,tau);c.clip();for(let y=0;y<360;y++){let im=pics[1];c.drawImage(im,0,(y+Math.sin(y*.24)*8+12)*im.height/480,im.width,2,140+R()*40,y,1310,1)}c.restore();glow(860,145,320,'#ffefbdde')}
+for(let i=0;i<3200;i++){let y=R()**2*(j==2?410:115);c.fillStyle='rgba(206,255,249,'+R()*.32+')';c.fillRect(R()*1600,y,R()*67,1+R()*3)}
+for(let i=0;i<1500;i++)dot(R()*1600,R()*900,R()**4*2.6,'#a7edff66')
+function card(x,y,w,t,n){c.save();c.translate(x,y);c.rotate(t);c.transform(1,0,.04,1,0,0);c.shadowColor='#6cfaff';c.shadowBlur=18;c.globalAlpha=.42+w/940;c.drawImage(pics[n],-w/2,-w*.29,w,w*.58);c.strokeStyle='#bafaff';c.lineWidth=2;c.strokeRect(-w/2,-w*.29,w,w*.58);c.restore()}
+if(!j){card(360,383,450,.16,0);card(1230,560,412,-.14,1);card(577,675,201,-.16,2);card(964,334,161,-.24,0);card(720,465,102,.06,1)}
+if(j===1){
+card(342,735,179,.18,0);card(643,660,98,-.13,1)
+c.save();c.translate(80,180);c.rotate(-.17)
+let whale=new Path2D('M300 376 Q168 348 37 223 Q174 212 288 301 Q298 180 440 138 Q418 270 335 340 C555 427 716 167 1000 131 C1175 105 1370 181 1401 254 C1382 335 1211 442 1001 436 Q834 540 589 566 Q593 531 811 402 C621 353 486 485 300 376Z')
+c.shadowColor='#64e8ff';c.shadowBlur=26;F(grad(c.createLinearGradient(0,140,0,494),'#64dcec','#113458','#081531','#27618a'));c.fill(whale);c.strokeStyle='#acf9ff';c.lineWidth=2;c.stroke(whale);c.clip(whale);c.shadowBlur=0
+for(let i=0;i<17;i++){c.strokeStyle='#89caf544';c.stroke(new Path2D('M1400 '+(264+i*5)+' Q1080 '+(445+i*6)+' 905 '+(335+i*7)))}
+for(let i=0;i<7600;i++){let x=R()*1400,y=320+65*Math.sin(x*.004)+(R()+R()-1)*180*R();dot(x,y,R()**4*2.7,'#ffe3a8ad');if(i%100===0)glow(x,y,17,'#ffb953aa')}
+glow(1259,305,21,'#ffd874');dot(1259,305,4,'white');c.restore()}
+if(j==2)path('M880 145 Q751 248 784 403 C694 325 492 321 405 365 Q600 405 791 503 Q807 487 818 474 Q961 545 1161 421 Q975 423 851 388 Q799 300 907 142Z','#08334bd9')
+foam(300)
+}else{
+c.drawImage(pics[1],0,0,1600,900);glow(710,350,750,'#ffbc76ba')
+let wave=x=>680-310*((x-850)/850)**2+22*Math.sin(x*.013)+8*Math.cos(x*.062)
+for(let x=0;x<1600;x++){let y=wave(x)+R()*9;F(grad(c.createLinearGradient(0,y,0,940),'#fff9d4bc','#1ad2cb99','#036783df','#021740'));c.fillRect(x,y,1,900-y);for(let k=0;k<5;k++){let z=R()**3*130;dot(x,y-z,R()*3,'#fffde87a');F('#9efaf933');c.fillRect(x,y+z*2,R()*17,1)}}
+foam(480);c.shadowColor='#fdb960';c.shadowBlur=22;path('M650 330L1170 207 826 417Z','#fff9df');path('M826 417L1170 207 839 484Z','#ad643e');path('M839 484L1170 207 1030 438Z','#ffe4b2');c.shadowBlur=0}
+for(let i=0;i<430;i++){let t=R(),x=j===2?800+290*Math.sin(t*5):1600*t,y=j===2?t*900:j===3?730-t*650:580+130*Math.sin(6*t+j);x+=R()*70;y+=R()*55;if(j===3&&x>820)continue;dot(x,y,R()*2.4,'#ffdfa9');if(i%9===0)glow(x,y,14,'#ffaf4388')}
+}
+</script>

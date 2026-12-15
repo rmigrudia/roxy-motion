@@ -1,0 +1,93 @@
+import * as T from '../vendor/three.js';
+export function createButterfly(scene){
+ const butterfly=new T.Group();scene.add(butterfly);
+ const wings=[];
+ const light=new T.MeshBasicMaterial({color:0xffedbe});
+ function filament(parent,pts,r){
+  parent.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),16,r,5,false),light));
+ }
+ for(const side of [-1,1]){
+  const wing=new T.Group();butterfly.add(wing);wing.scale.x=side;wings.push(wing);
+  for(const contour of [
+   [[0,0],[.09,.29],[.35,.58],[.78,.72],[.67,.38],[.54,.14],[.32,.03],[0,-.04]],
+   [[0,0],[.34,.10],[.56,.02],[.51,-.18],[.37,-.26],[.26,-.52],[.23,-.28],[.09,-.2],[0,0]]
+  ]){
+   const shape=new T.Shape();shape.moveTo(0,0);shape.splineThru(contour.slice(1).map(p=>new T.Vector2(...p)));
+   const mesh=new T.Mesh(new T.ShapeGeometry(shape,10),new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;void main(){float r=length(p);float vein=pow(abs(cos(atan(p.y,p.x)*12.+r*2.)),18.);
+    vec3 c=mix(vec3(1.,.87,.48),vec3(1.,.38,.10),smoothstep(.12,.58,r));
+    c=mix(c,vec3(.42,.14,.42),smoothstep(.49,.86,r));
+    float film=.5+.5*sin(17.*r+4.*atan(p.y,p.x+.0001));
+    vec3 opal=mix(vec3(.14,.035,.18),vec3(.035,.18,.2),film);
+    gl_FragColor=vec4(c+opal*smoothstep(.2,.62,r)+vein*vec3(.55,.4,.22),.82+.17*vein);}`
+   }));wing.add(mesh);
+   filament(wing,contour.map(([x,y])=>[x,y,.006]),.009);
+  }
+  filament(butterfly,[[0,.15,0],[side*.035,.29,0],[side*.12,.34,0]],.007);
+ }
+ const body=new T.Mesh(new T.SphereGeometry(1,16,12),light);body.scale.set(.035,.24,.037);butterfly.add(body);
+ return {butterfly,wings};
+}
+export function flight(scene){
+ const {butterfly,wings}=createButterfly(scene);
+ const path=new T.CatmullRomCurve3([
+  [-7,-.92,4],[-4.8,.04,3.9],[-3.44,1.16,3.7],[-2.41,.72,3.55],
+  [-1.57,-.36,3.35],[-.92,-.64,3],[-.52,-.17,2.46],
+  [-.26,.28,1.84],[.14,.35,1.06],[.34,.02,.25],[.18,-.15,-.72]
+ ].map(p=>new T.Vector3(...p)));
+ // One small particle draw, tied to wing phase and reversible scroll position.
+ const grains=new T.BufferGeometry(),seeds=new Float32Array(96*3);
+ for(let i=0;i<96;i++)seeds.set([i%2?1:-1,(i*.618034)%1,(i*.34729)%1],i*3);
+ grains.setAttribute('position',new T.BufferAttribute(seeds,3));
+ const dust=new T.Points(grains,new T.ShaderMaterial({
+  uniforms:{clock:{value:0},beat:{value:0},amount:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`uniform float clock,beat,amount;varying float alpha;
+  void main(){
+   float life=fract(position.y+clock*.63);
+   float spread=.28+life*(.6+position.z*.68)+beat*.14*(1.-life);
+   vec3 p=vec3(position.x*spread,(position.z-.45)*spread*1.6,life*.72);
+   vec4 eye=modelViewMatrix*vec4(p,1.);
+   gl_Position=projectionMatrix*eye;
+   gl_PointSize=clamp((7.+position.z*12.)/max(1.,-eye.z),1.,6.);
+   alpha=amount*sin(life*3.14159)*(.3+.6*position.z);
+  }`,
+  fragmentShader:`varying float alpha;void main(){vec2 q=gl_PointCoord-.5;
+   gl_FragColor=vec4(1.,.64,.21,alpha*exp(-dot(q,q)*17.));}`
+ }));
+ dust.frustumCulled=false;butterfly.add(dust);
+ const eye=new T.Vector3(),aim=new T.Vector3(),smooth=T.MathUtils.smoothstep;
+ return (cam,p,t,still,plain,motion)=>{
+  butterfly.visible=!plain&&p>0;
+  // Start just beyond the left edge for the current lens and viewport.
+  const edge=(cam.position.z-4)*Math.tan(cam.fov*Math.PI/360)*cam.aspect;
+  path.points[0].x=-Math.max(5.8,edge+.72);
+  path.points[1].x=path.points[0].x*.45-2;
+  const q=path.getPoint(p),v=path.getTangent(p);
+  const turn=smooth(p,.39,.78);
+  butterfly.position.copy(q);
+  butterfly.rotation.set(-.32-.23*turn,-.25*(1-turn),(-1.1+.68*v.y)*(1-turn)-.49*v.x*turn);
+  butterfly.scale.setScalar(.52-.24*smooth(p,.16,.68)-.107*smooth(p,.63,1));
+  const flap=.62+.52*Math.sin(11*t+.6*Math.sin(5*t));
+  dust.visible=!still&&p>0&&p<.77;
+  const du=dust.material.uniforms;
+  du.clock.value=t+p*1.1;du.beat.value=1.14-flap;
+  du.amount.value=smooth(p,0,.095)*(1-smooth(p,.58,.77));
+  wings[0].rotation.y=flap;wings[1].rotation.y=-flap;
+  if(!p)return;
+  const follow=smooth(p,.035,.31);
+  const lag=path.getPoint(Math.max(0,p-.095-.026*motion.drift*(1-turn)));
+  const back=T.MathUtils.lerp(10.8,1.32,smooth(p,.19,.99));
+  const extra=Math.max(0,1/cam.aspect-1);
+  eye.set(lag.x,lag.y,lag.z+back+extra*3.1*(1-smooth(p,.42,1)));
+  if(still){eye.x*=.48;eye.y*=.48}
+  cam.position.lerp(eye,follow);
+  aim.copy(q).addScaledVector(v,(.34+.16*motion.drift)*(1-turn)+.035);
+  const rot=cam.quaternion.clone();cam.lookAt(aim);
+  cam.quaternion.slerp(rot,1-follow);
+  if(!still)cam.rotateZ(-.115*follow*v.y);
+  motion.frame(cam,follow*(1-turn));
+  return butterfly;
+ };
+}

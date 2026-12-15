@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+*.log
+*.blend1
+*.webm
+*.mp4
+*.pcm
+*.tmp
+/*-recordings/
+/rift-check/
+/*.png
+/*.jpg
+/*-check.json
+/perf-*.json
+/lunar-v1/proof/
