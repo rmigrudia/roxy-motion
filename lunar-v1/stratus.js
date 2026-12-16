@@ -1,3 +1,4 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // Bake seamless multi-scale turbulence once. Sample in world space during flight.
@@ -43,9 +44,19 @@ export async function stratus(sky,cam,renderer,sunset,sea){
   float aft=dot(rel,wakeAxis);
   vec3 radial=rel-aft*wakeAxis;
   float radius=1.08+.105*clamp(aft,0.,12.)+.52*(bank-.5);
+  ${response`
+  float pierce=smoothstep(.34,.81,abs(wakeAxis.y))*(1.-smoothstep(5.,17.,abs(wakeOrigin.y+20.)));
+  if(pierce>0. && aft>-1.4 && aft<14.){
+   float curl=fb(f*5.3+radial*.18);
+   radius+=pierce*(.47+.068*clamp(aft,0.,10.)+1.65*(curl-.5));
+  }
+  `}
   float r2=dot(radial,radial)/(radius*radius);
   float gate=wakeForce*smoothstep(-1.4,.65,aft)*(1.-smoothstep(4.,14.,aft));
   float hole=gate*(1.-smoothstep(.14,1.4,r2)-.22*(1.-smoothstep(.1,1.1,abs(r2-1.6))));
+  ${response`
+  hole+=pierce*gate*(.42*exp(-r2)-.24*exp(-abs(r2-1.25)*2.));
+  `}
   float n=fb(f)*.78+.22*fb(f*4.8);
   n+=.285*exp(-abs(p.y+20.)*.28-abs(p.z+68.)*.095);
   n+=.06*sin(p.z*.23+p.x*.12);
@@ -98,6 +109,11 @@ export async function stratus(sky,cam,renderer,sunset,sea){
   float live=(1.-smoothstep(.08,.28,abs(tip.y+47.)))*smoothstep(0.,.32,wake.y)*(1.-smoothstep(1.,8.,wake.y));
   float crest=abs(abs(wake.x+.16*wake.y+.095*current)-.22*wake.y);
   float broken=clamp(.55+current+.38*w.z,0.,1.);
+  ${response`
+  float radial=length(vec2(wake.x+.16*wake.y,wake.y*.42));
+  float ripples=pow(.5+.5*cos(16.*radial-4.*clock+current*1.6),6.);
+  water+=vec3(1.,.45,.63)*ripples*live*exp(-radial*.86)*(.29+.63*broken);
+  `}
   float gleam=exp(-abs(wake.x+.16*wake.y)*2.3);
   water+=vec3(1.,.16,.38)*live*gleam*(.12+.6*broken);
   water+=vec3(.86,.64,.44)*exp(-abs(w.z-.45)*14.)*.085*(1.-aerial)*broken;

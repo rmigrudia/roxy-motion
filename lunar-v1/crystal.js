@@ -1,3 +1,4 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 const vert=`
 varying vec3 wp,N,local;
@@ -86,6 +87,11 @@ void main(){
  float hot=smoothstep(.36,.77,noise(p*2.+.2))*awake;
  float vein=exp(-abs(sin(14.*q.x+7.*q.y+neb*13.))*20.);
  col*=mix(vec3(.75,.68,.88),vec3(1.),smoothstep(.12,.84,f+.52*neb));
+ ${response`
+ float flow=.5+.5*cos(6.*atan(wp.y,wp.x)+neb*6.-t*.83-travel*7.);
+ float charge=smoothstep(.16,.63,travel);
+ col+=gold*awake*(.15+.57*charge)*flow*flow*(.12+.68*line+.49*vein);
+ `}
  col+=lav*vein*.11*(.38+inc.y);
  col+=amberLight(wp,n,R,line*1.45+exp(-seam.x*14.));
  col+=gold*(line*1.14+exp(-seam.x*19.)*.65)*hot;
@@ -118,6 +124,14 @@ void main(){
  col+=amberLight(wp,n,R,f*.8);
  col+=vec3(.32,.49,.78)*exp(-abs(f-.56)*74.)*(.55+.45*R.y);
  col=mix(col,inner,inside);
+ ${response`
+ float range=length(wp.xy-vec2(-.30,.23));
+ float pre=smoothstep(.42,.65,travel)*(1.-smoothstep(.67,.74,travel));
+ col+=gold*pre*(.19*exp(-range*2.)+.31*exp(-abs(range-.12-.6*(1.-pre))*32.));
+ float arc=atan(range,max(.08,abs(n.z)*2.));
+ float echo=arc-3.65*(travel-.68);
+ col+=gold*smoothstep(.68,.71,travel)*(1.-smoothstep(.76,.82,travel))*(.34*exp(-abs(echo)*62.)+.13*exp(-abs(echo+.14)*49.));
+ `}
  float wave=length(wp.xy-vec2(-.30,.23))-(travel-.67)*7.;
  col+=mix(lav,gold,awake)*exp(-abs(wave)*19.)*smoothstep(.64,.69,travel)*(1.-inside);
  gl_FragColor=vec4(shoulder(col),1.);

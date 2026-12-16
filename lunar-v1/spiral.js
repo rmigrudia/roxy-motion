@@ -1,8 +1,11 @@
 import {grade} from '../lumen.js';
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 const S=T.MathUtils.smoothstep,L=T.MathUtils.lerp,V=T.Vector3;
 import {galleryStart as first,galleryStep as step,galleryEnd as last,storyEnd as exit,galleryCount} from './movie.js';
 export {first,step,last,exit};
+// Mean RGB of the 80 brightest chromatic samples on a 32 x 20 grid per photograph.
+export const palette=[0xc47165,0xdb8169,0xfda36b,0xa87990,0x237f99,0x22819a,0x41a4b7,0xefb0a9,0xa48489,0x4a3779].map(rgb=>new T.Color(rgb).convertLinearToSRGB());
 export function spiral(parent,camera){
  const root=new T.Group();parent.add(root);
  const canvas=document.querySelector('#c'),loader=new T.TextureLoader();
@@ -25,11 +28,11 @@ export function spiral(parent,camera){
   const frame=new T.Mesh(bevel,new T.MeshBasicMaterial({color:i%2?0xffbbde:0x96dfff,transparent:true,depthWrite:false,depthTest:false}));
   const face=new T.Mesh(sheet,new T.ShaderMaterial({
    transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,
-   uniforms:{gemLight:{value:new T.Vector3()},image:{value:image},alpha:{value:0},focus:{value:0},hover:{value:0},time:{value:0},pan:{value:new T.Vector2()}},
+   uniforms:{accent:{value:palette[i]},gemLight:{value:new T.Vector3()},image:{value:image},alpha:{value:0},focus:{value:0},hover:{value:0},time:{value:0},pan:{value:new T.Vector2()}},
    vertexShader:`varying vec2 v;varying float tilt;
     void main(){vec4 p=modelViewMatrix*vec4(position,1.);tilt=abs(dot(normalize(normalMatrix*normal),normalize(p.xyz)));v=uv;gl_Position=projectionMatrix*p;}`,
    fragmentShader:`${grade}
-   uniform vec3 gemLight;
+   uniform vec3 gemLight,accent;
    varying vec2 v;varying float tilt;uniform float alpha,focus,hover,time;uniform vec2 pan;uniform sampler2D image;
    void main(){
     vec2 p=(v-.5)*vec2(1.6,1.);
@@ -53,6 +56,7 @@ export function spiral(parent,camera){
     float pass=exp(-abs(v.x-.28*v.y-.36-.72*toward.x)*15.);
     vec3 gem=mix(vec3(.42,.76,1.),vec3(1.,.44,.69),.5+.5*toward.x);
     c+=gem*gemLight.z*(facing*(.42*border+.16*exp(-d*21.))+.078*pass);
+    ${response`c+=accent*focus*(.37*border+.085*exp(-d*18.))*(.42+.58*facing);`}
     c=finishLight(c,.14*focus);
     gl_FragColor=vec4(c,alpha*smoothstep(0.,.002,d));}`}));
   group.add(frame,face);return {name,url,group,frame,face,i,hover:0};

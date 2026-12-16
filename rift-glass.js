@@ -1,3 +1,4 @@
+import {live,response} from './response.js';
 import * as T from './vendor/three.js';
 
 // The rear wall is rendered first. Glass samples it at the projected exit of
@@ -25,11 +26,22 @@ export function buildHall(rear,front,u){
    if(i%5===0)place(panels,a,3.42,0,z,6.94,.13,.27);
   }
  }
- const vertexShader=`
+ if(live)for(let i=0;i<38;i++){
+  // Separate prisms stay outside the clear flight corridor.
+  place(panels,i*2.4,3.28+.5*rand(),rand()-.5,5+i*2.56,.19+.32*rand(),.35+.62*rand(),.32,rand());
+ }
+ const vertexShader=`uniform float time;
  varying mat3 toLocal;varying vec3 world,n,local;varying vec2 st;varying float id;
  void main(){
-  world=(instanceMatrix*vec4(position,1.)).xyz;
-  toLocal=inverse(mat3(instanceMatrix));local=position;st=uv;n=normalize(mat3(instanceMatrix)*normal);
+  mat4 model=instanceMatrix;
+  ${response`if(length(model[2].xyz)<.4 && length(model[0].xyz)<1.){
+    float a=time*.42+model[3].z;
+    mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+    model[0].xy=turn*model[0].xy;model[1].xy=turn*model[1].xy;model[2].xy=turn*model[2].xy;
+    model[3].xy+=.13*vec2(sin(a),cos(a));
+  }`}
+  world=(model*vec4(position,1.)).xyz;
+  toLocal=inverse(mat3(model));local=position;st=uv;n=normalize(mat3(model)*normal);
   id=fract(sin(dot(instanceMatrix[3].xyz,vec3(3.17,7.91,1.37)))*2134.37);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`;
@@ -73,6 +85,11 @@ export function buildHall(rear,front,u){
   vec4 clip=vp*vec4(world+ray*path,1.);
   vec2 coord=gl_FragCoord.xy/resolution;
   vec2 delta=clamp(.5*clip.xy/max(.01,clip.w)+.5-coord,vec2(-.24),vec2(.24));
+  ${response`
+  float distanceZ=cameraPosition.z-world.z;
+  float pulse=exp(-abs(distanceZ-4.+id*2.)*.41);
+  delta*=1.+.19*pulse;
+  `}
   vec2 dst=coord+delta;
   vec3 transmitted=vec3(texture2D(back,dst+delta*.047).r,texture2D(back,dst).g,texture2D(back,dst-delta*.047).b);
   if(id>.83)transmitted=mix(transmitted,texture2D(back,dst+.008).rgb,.48);
@@ -84,6 +101,12 @@ export function buildHall(rear,front,u){
   float caustic=pow(max(0.,cos(dot(world,vec3(.5,.65,.78))+id*12.+time*.23)),12.);
   vec3 light=mix(ice,amber,smoothstep(.42,.76,id));
   color+=light*(.13*caustic+exp(-edge*.23)*.14+exp(-edge*1.65)*(.38+caustic*.68));
+  ${response`
+  float deep=smoothstep(54.,99.,-world.z);
+  vec3 beam=mix(light,vec3(.12,.78,1.),deep);
+  color+=beam*(.05+.76*exp(-edge*2.7))*pulse;
+  color=mix(color,color*vec3(.52,.94,1.14)+beam*.12,deep*.68);
+  `}
   float fog=smoothstep(12.,72.,length(world-cameraPosition));
   gl_FragColor=vec4(mix(color,vec3(.73,.39,.36),fog*.75),1.);
  }`);

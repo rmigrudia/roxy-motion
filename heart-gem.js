@@ -1,3 +1,4 @@
+import {live,response} from './response.js';
 import * as T from './vendor/three.js';
 export function createHeartGem(renderer){
  const heart=new T.Shape();heart.moveTo(0,.28);heart.bezierCurveTo(-.35,.85,-1.,.63,-.83,.04);heart.bezierCurveTo(-.72,-.35,-.28,-.62,0,-.86);heart.bezierCurveTo(.28,-.62,.72,-.35,.83,.04);heart.bezierCurveTo(1.,.63,.35,.85,0,.28);
@@ -12,9 +13,9 @@ export function createHeartGem(renderer){
  // Capture the actual faceted rear surface from inside the gem. Store normal
  // plus distance, then use it for a bounded internal-reflection approximation.
  const normalScene=new T.Scene();normalScene.background=new T.Color(0,0,0);const normalMat=new T.ShaderMaterial({side:T.BackSide,vertexShader:`varying vec3 n,p;void main(){n=normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 n,p;void main(){gl_FragColor=vec4(normalize(n)*.5+.5,length(p));}`});normalScene.add(new T.Mesh(geo,normalMat));const normalTarget=new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});new T.CubeCamera(.005,5,normalTarget).update(renderer,normalScene);normalMat.dispose();
- const uniforms={landing:{value:0},environment:{value:environment.texture},surfaces:{value:normalTarget.texture},orientation:{value:new T.Matrix3()},orientationInverse:{value:new T.Matrix3()},opacity:{value:1}};
+ const uniforms={echo:{value:new T.Vector3()},landing:{value:0},environment:{value:environment.texture},surfaces:{value:normalTarget.texture},orientation:{value:new T.Matrix3()},orientationInverse:{value:new T.Matrix3()},opacity:{value:1}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthTest:false,depthWrite:false,vertexShader:`varying vec3 wp,lp,ln;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;lp=position;ln=normal;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`
- uniform samplerCube environment,surfaces;uniform mat3 orientation,orientationInverse;uniform float opacity,landing;varying vec3 wp,lp,ln;
+ uniform samplerCube environment,surfaces;uniform mat3 orientation,orientationInverse;uniform float opacity,landing;uniform vec3 echo;varying vec3 wp,lp,ln;
  vec3 environmentColor(vec3 d){return textureCube(environment,normalize(orientation*d)).rgb;}
  void main(){vec3 V=normalize(orientationInverse*(cameraPosition-wp)),N=normalize(ln);float nv=clamp(dot(N,V),0.,1.);float ior=2.38;float f0=pow((ior-1.)/(ior+1.),2.);float entryF=f0+(1.-f0)*pow(1.-nv,5.);vec3 result=environmentColor(reflect(-V,N))*entryF;
  vec3 ray=refract(-V,N,1./ior),p=lp+ray*.006;vec3 energy=vec3(1.-entryF);for(int bounce=0;bounce<4;bounce++){
@@ -33,6 +34,7 @@ export function createHeartGem(renderer){
  vec3 prism=exp(-abs(vec3(angle)-vec3(.988,.981,.974))*320.);
  result+=prism*.83+vec3(.94,.81,.74)*pow(1.-nv,6.)*.22;
  vec3 gap=wp-vec3(1.09,1.37,-11.35);
+ ${response`result+=echo*(.23+.76*pow(1.-nv,2.)+.34*max(0.,flare.y));`}
  result+=landing*vec3(1.,.44,.072)*exp(-2.9*dot(gap,gap))*(.31+.69*nv);
  result=result/(1.+result*.49);
  #endif

@@ -1,10 +1,18 @@
-# 星核月冕 · V6 运镜
+# 星核月冕 · V7 环境反馈
+
+双击 lunar-v1/Preview.cmd。完整体验为 /lunar-v1/?sea&v7，V6 为 /lunar-v1/?sea&v6，经典模式为 /lunar-v1/?sea&classic。打开页面时检测减少动态效果设置，启用时沿用原低动态方案。
+
+response.js 负责按入口选用效果。星尘跟随星蝶位置，隧道玻璃按镜头距离亮起，鲸鱼尾流使用尾鳍摆动相位，飞机的翼尖气流和云洞使用同一条飞行路线。相册反光取自十张照片预先采样的代表色。运动沿用 V6 镜头、时间轴、环境时钟和声音。
+
+在 lunar-v1 下运行 node qa/camera.cjs 可生成 [横竖屏对比](lunar-v1/qa/v7.html)。node qa/visual.cjs、node qa/visual.cjs v6、node qa/visual.cjs classic 分别检查各版按时间顺序渲染的 58 帧。node qa/reverse.cjs 检查真实滚轮正反向的 20 个停靠点。导出接口按正向时间设计，任意逆序取帧会受先前状态影响。
+
+## V6 运镜
 
 双击 lunar-v1/Preview.cmd。完整影片入口为 /lunar-v1/?sea，旧运镜为 /lunar-v1/?sea&classic。减少动态效果、模型检查视角沿用原逻辑。86 秒故事与声音时间轴保持不变。
 
 core/direction.js 按故事进度计算星蝶跟拍、玻璃隧道转向、鲸鱼仰拍、纸飞机俯冲、双机与相册镜头。相册每张照片经过正面时减速。无鼠标视差。
 
-在 lunar-v1 下运行 node qa/camera.cjs 后打开 [同帧对照](lunar-v1/qa/v6.html)。node qa/visual.cjs classic 对照 V5.6，node qa/visual.cjs 对照 V6，每套各 58 帧。逐像素测试依赖浏览器与显卡环境。
+历史 [同帧对照](lunar-v1/qa/v6.html)。node qa/visual.cjs classic 对照 V5.6，node qa/visual.cjs 对照 V6，每套各 58 帧。逐像素测试依赖浏览器与显卡环境。
 
 1080p 固定高画质，Intel UHD，九段模拟滚轮各 1.4 秒。以下为隧道入口最后微调前的记录。两次测试次序相反，跨轮波动较大。
 

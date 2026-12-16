@@ -13,12 +13,12 @@ for port in (18773, 18774, 18775, 0):
         try:
             with urlopen(url + 'viewer.js', timeout=1) as response:
                 if response.read(100000) == Path('lunar-v1/viewer.js').read_bytes():
-                    webbrowser.open(url + '?sea&v6')
+                    webbrowser.open(url + '?sea&v7')
                     break
         except OSError:
             pass
         continue
     with server:
-        webbrowser.open(f'http://127.0.0.1:{server.server_port}/lunar-v1/?sea&v6')
+        webbrowser.open(f'http://127.0.0.1:{server.server_port}/lunar-v1/?sea&v7')
         server.serve_forever()
     break

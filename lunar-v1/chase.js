@@ -1,3 +1,4 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // The aircraft, chase camera and afterglow sample the same world path.
@@ -61,6 +62,16 @@ export function createPaperFlight(scene,camera,canvas){
    gl_FragColor=vec4(color,(.5*halo+.67*core+.38*line)*fade*smoothstep(0.,.84,v.y));
   }`}));
  ribbon.frustumCulled=false;ribbon.renderOrder=999;scene.add(ribbon);
+ const wisps=live?[-1,1].map(sign=>{
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(32*3),3));
+  geo.setAttribute('age',new T.BufferAttribute(Float32Array.from({length:32},(_,i)=>i/31),1));
+  const mat=new T.ShaderMaterial({uniforms:{fade,wind:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+   vertexShader:`attribute float age; varying float a;void main(){a=age;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`uniform float fade,wind;varying float a;void main(){gl_FragColor=vec4(.85,.81,1.,fade*wind*(1.-a)*(1.-a));}`});
+  const line=new T.Line(geo,mat);line.frustumCulled=false;line.renderOrder=998;scene.add(line);
+  return {sign,mat,attr:geo.attributes.position};
+ }):[];
  const sparks=new T.BufferGeometry(),num=52;
  sparks.setAttribute('position',new T.BufferAttribute(new Float32Array(num*3),3));
  sparks.setAttribute('life',new T.BufferAttribute(new Float32Array(num),1));
@@ -143,7 +154,14 @@ export function createPaperFlight(scene,camera,canvas){
   const buf=strip.attributes.position,side=new V(),prev=new V(1,0,0);
   for(let i=0;i<count;i++){
    const a=i/(count-1),s=t-a*.146;
-   pose(s,points[i],quat);points[i].add(delta.set(0,-.105*size,.91*size).applyQuaternion(quat));
+   pose(s,points[i],quat);
+   if(i<32)for(const {sign,mat,attr} of wisps){
+    const age=i/31;
+    delta.set(sign*(1.18+.26*age)*size,.09*age*Math.sin(7*age+now*.002),1.02*size).applyQuaternion(quat).add(points[i]);
+    attr.setXYZ(i,delta.x,delta.y,delta.z);
+    if(i===31){attr.needsUpdate=true;mat.uniforms.wind.value=(.21+.54*S(t,.88,1.18))*(1-S(t,1.35,1.67))}
+   }
+   points[i].add(delta.set(0,-.105*size,.91*size).applyQuaternion(quat));
   }
   for(let i=0;i<count;i++){
    const a=i/(count-1),v=points[i];
@@ -157,6 +175,7 @@ export function createPaperFlight(scene,camera,canvas){
   for(let i=0;i<num;i++){
    const a=fract(i*.61803399+t/.146),k=a*(count-1),j=Math.floor(k),r=.079+a*.56;
    delta.lerpVectors(points[j],points[j+1],k-j);
+   if(live)delta.x+=a*a*.45*Math.sin(now*.0016+i);
    position.setXYZ(i,delta.x+r*Math.sin(i*72.),delta.y+r*Math.cos(i*31.),delta.z);
    const pulse=.5+.5*Math.cos(i*37+now*.0025);
    life.setX(i,S(a,0,.16)*(1-S(a,.48,.97))*(.16+.84*pulse));

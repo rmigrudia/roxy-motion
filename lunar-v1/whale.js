@@ -1,3 +1,4 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // Longitudinal sections in metres: station, elevation, radius, beam.
@@ -42,6 +43,10 @@ export function whale(uniforms){
  c+=vec3(.86,1.,1.)*exp(-length(eye-vec2(.22,.24))*6.);
  c+=vec3(.21,.39,.56)*exp(-abs(d-1.12)*9.);
  float fog=smoothstep(10.,36.,distance(cameraPosition,w));
+ ${response`
+ float tide=.5+.5*cos(1.4*q.x+time*1.8+q.z*.64);
+ c+=vec3(.04,.73,.92)*tide*tide*(.31*rim+.46*stars(q*6.)*l);
+ `}
  gl_FragColor=vec4(mix(c,vec3(.018,.20,.31),fog*.5),fade);}`});
  function loft(rows,axis,side=1){
  const curve=new T.CatmullRomCurve3(rows.map(([a,b,c])=>new T.Vector3(a,b,c)));
@@ -64,6 +69,32 @@ export function whale(uniforms){
  for(const side of [-1,1]){
  loft([[0,-6.45,.48,.1],[.66,-6.81,.89,.12],[1.65,-7.03,.74,.25],[2.58,-7.46,.39,.42],[3.36,-8.14,.012,.64]],'tail',side);
  loft([[.72,2.45,.66,-.49],[1.32,2.14,.67,-.66],[1.91,1.52,.86,-.94],[2.86,.48,.67,-1.38],[3.8,-.82,.39,-1.58],[4.45,-1.75,.015,-1.46]],'fin',side);
+ }
+ if(live){
+  // Reconstruct each bubble's launch from the same local tail phase as swim().
+  const seeds=new Float32Array(3*176);
+  for(let i=0;i<176;i++)seeds.set([i/176,(i*.618034)%1,(i*.39127)%1],i*3);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(seeds,3));
+  const foam=new T.Points(geo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`uniform float p,time,fade;varying float alpha;
+   void main(){
+    float t=time+p*6.,age=fract(position.x+t*.61);
+    float span=position.y*2.-1.,x=-6.6-1.25*abs(span);
+    float kick=(t-age/.61)*1.5+x*.39;
+    float lift=1.36*pow(min(1.,(1.-x)/9.),2.)*sin(kick);
+    vec3 pos=vec3(x-age*(3.+position.z*4.),lift+age*(1.3+position.z)+.15,span*(3.+age));
+    vec4 eye=modelViewMatrix*vec4(pos,1.);
+    gl_Position=projectionMatrix*eye;
+    gl_PointSize=clamp((17.+position.z*53.)/max(1.,-eye.z),1.,10.);
+    alpha=fade*(1.-age)*(.13+.6*abs(cos(kick)));
+   }`,
+   fragmentShader:`varying float alpha;void main(){
+    vec2 q=gl_PointCoord-.5;
+    float rim=exp(-abs(length(q)-.32)*18.);
+    gl_FragColor=vec4(.47,.87,1.,alpha*rim*(.64-q.y));
+   }`}));
+  foam.frustumCulled=false;g.add(foam);
  }
  function swim(t){
  for(const {geom,p,axis} of parts){

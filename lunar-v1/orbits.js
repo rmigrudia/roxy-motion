@@ -1,7 +1,26 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 
 export function solarSystem(scene,u){
  const system=new T.Group(); scene.add(system);
+ if(live){
+  const seeds=new Float32Array(420*3);
+  for(let i=0;i<420;i++)seeds.set([i*2.4,1.7+3.5*(i%67)/67,(i%29)/29],i*3);
+  const dust=new T.BufferGeometry();
+  dust.setAttribute('position',new T.BufferAttribute(seeds,3));
+  const motes=new T.Points(dust,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`uniform float travel,t;uniform vec3 amber;varying float power;
+   void main(){
+    float k=position.z,a=position.x+t*(.035+.07*k);
+    vec3 p=vec3(cos(a),.68*sin(a),.28*sin(a*3.))*position.y;
+    vec3 d=amber-p;
+    float pull=smoothstep(.06,.35,travel)*(1.-smoothstep(.55,.69,travel))*exp(-.09*dot(d,d));
+    p+=pull*(.8*d+.22*vec3(-d.y,d.x,0.));
+    power=(.15+.57*pull)*(.56+.44*sin(t*1.7+position.x))*(1.-smoothstep(.53,.68,travel));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=2.+4.*k;
+   }`,fragmentShader:`varying float power;void main(){vec2 p=gl_PointCoord-.5;gl_FragColor=vec4(1.,.71,.32,power*exp(-19.*dot(p,p)));}`}));
+  motes.frustumCulled=false;system.add(motes);
+ }
  const sphere=new T.SphereGeometry(1,64,40);
  const bodies=[
  // distance, tilt, inclination, period, phase, radius, atmosphere

@@ -1,11 +1,12 @@
 const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const v6=process.argv[2]==='v6';
 const classic=process.argv[2]==='classic';
 const baseline=process.argv[2]==='baseline';
 const root=process.argv[3]?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
-const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v6/baseline':'v6/current');
-const reference=path.join(__dirname,classic?'reference.json':'reference-v6.json');
+const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v7/baseline':v6?'v6/current':'v7/current');
+const reference=path.join(__dirname,classic?'reference.json':v6?'reference-v6.json':'reference-v7.json');
 if(baseline&&fs.existsSync(reference))throw Error('Baseline already exists');
 const times=[0,3,8,9,10,12,14,18,23,25,26,27,29,33,34,36,39,43,45,48,51,53,56,60,68,74,79,83,85];
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
@@ -17,13 +18,14 @@ async function capture(url){
  for(const [width,height] of [[1920,1080],[390,844]]){
   const page=await b.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'no-preference'});
   await page.addInitScript(()=>{let n=55;Math.random=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)});
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{
    if(!r.ok())errors.push(r.url());
    let name=new URL(r.url()).pathname.slice(1);
    files.add(name.endsWith('/')?name+'index.html':name);
   });
-  await page.goto(url+'?sea&render=1'+(classic?'&classic':''));
+  await page.goto(url+'?sea&render=1'+(classic?'&classic':v6?'&v6':''));
   await page.waitForSelector('canvas[data-ready=yes]');
   await page.waitForLoadState('networkidle');
   info.renderer=await page.evaluate(()=>{

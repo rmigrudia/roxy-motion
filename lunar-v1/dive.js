@@ -1,4 +1,5 @@
 import {grade} from '../lumen.js';
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 import {whale} from './whale.js';
 import {createPaperFlight} from './chase.js';
@@ -44,6 +45,7 @@ export async function dive(renderer,images,skyMap){
  vec2 foot=(v-shadeCenter.xy)*vec2(aspect,1.);
  float shadow=fade*shadeCenter.z*exp(-pow(abs(foot.x+.21*foot.y)*4.8,2.))*(1.-smoothstep(-.26,.015,foot.y));
  c*=1.-.34*shadow;
+ ${response`c*=1.-shadow*.19*(.52+.48*cos(foot.x*32.+time*2.));`}
  c+=vec3(.17,.67,.79)*(.12+.55*beam)*shaft*exp(-d*1.65)*(1.-shadow)*(1.-up);
  float surface=smoothstep(.68,1.04,v.y+up);
  c+=surface*(.1+n*.17+r*1.5)*vec3(.38,.84,.85)*exp(-d*.92);
@@ -66,6 +68,10 @@ export async function dive(renderer,images,skyMap){
  float b=smoothstep(.868,1.02,p);
  float wave=sea(vec2(v.x*9.,v.y*2.-b*6.));
  float edge=v.y-1.44+1.82*b+.16*wave+.17*abs(v.x-.5);
+ ${response`
+ float mound=exp(-pow(abs(v.x-.5)*aspect*4.3,2.))*sin(3.14159*b);
+ edge-=.12*mound;
+ `}
  float crossing=smoothstep(.0,.12,b)*(1.-smoothstep(.89,1.,b));
  float crest=exp(-abs(edge)*21.)*crossing;
  vec2 uv=clamp(v+crest*vec2(.025*(wave-.6),.04*wave),.001,.999);
@@ -73,6 +79,7 @@ export async function dive(renderer,images,skyMap){
  vec2 id=floor(cell);
  vec2 dr=fract(cell)-.5+.4*vec2(h(id)-.5,h(id+5.)-.5);
  dr.y+=.11*sin(p*19.+h(id)*10.);
+ ${response`dr.y+=.27*smoothstep(.928,1.092,p)*(.38+h(id));`}
  float l=length(dr*vec2(1.,.75));
  float drop=(1.-smoothstep(.91,1.10,p))*smoothstep(.88,.94,p)*step(.69,h(id+2.));
  uv-=dr*.035*(1.-smoothstep(.06,.103,l))*drop;
@@ -83,6 +90,14 @@ export async function dive(renderer,images,skyMap){
  vec3 c=mix(texture2D(under,uv).rgb,air,smoothstep(-.04,.046,edge));
  c+=vec3(.82,.93,1.)*drop*exp(-abs(l-.083)*130.)*max(0.,dr.y*9.);
  c+=vec3(1.,.94,.84)*crossing*exp(-abs(edge)*9.)*smoothstep(.73,.97,noise(v*vec2(312.,201.)+b*20.));
+ ${response`
+ vec2 mist=vec2(v.x*aspect,v.y-.18*sin(b*3.14))*vec2(59.,46.);
+ vec2 cellId=floor(mist);
+ vec2 speck=fract(mist)-.5+.38*vec2(h(cellId)-.5,h(cellId+3.)-.5);
+ float spray=exp(-dot(speck,speck)*117.)*step(.76,h(cellId+7.));
+ c+=vec3(.79,.94,1.)*spray*crossing*exp(-abs(edge-.08)*4.)*1.6;
+ c+=vec3(.58,.83,.92)*crest*smoothstep(.38,.86,noise(v*91.+wave*2.))*.49;
+ `}
  c+=vec3(1.,.91,.72)*(crest*(.24+wave*.37)+.16*sin(3.14159*b));
  float split=smoothstep(2.24,2.51,p)*(1.-smoothstep(2.71,2.96,p));
  if(split>0.){
@@ -130,6 +145,10 @@ export async function dive(renderer,images,skyMap){
  void main(){vec3 a=position;k=fract(abs(a.x)*6.);a.y=mod(a.y+time*(.14+k*.24)+8.,40.)-8.;a.x+=.15*sin(time+a.z);
  vec3 sep=a-whalePos;
  a+=sep*(fade*(.45+surge*.45)*exp(-dot(sep,sep)*.052));
+ ${response`
+ float eddy=fade*exp(-dot(sep,sep)*.044);
+ a.yz+=eddy*vec2(sin(sep.x+time*2.),cos(sep.x+time*2.))*(.6+k);
+ `}
  a.y+=surge*(.5+k);
  vec4 q=modelViewMatrix*vec4(a,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp((k>.946?112.:22.)/max(1.,-q.z),1.,48.);f=smoothstep(0.,3.,-q.z);}`,
  fragmentShader:`varying float k,f;void main(){float d=length(gl_PointCoord-.5);

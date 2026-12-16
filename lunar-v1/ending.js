@@ -1,6 +1,8 @@
+import {live,response} from '../response.js';
 import * as T from '../vendor/three.js';
 import {reflectedCenter} from './mirror.js';
-import {spiral,last,first} from './spiral.js';
+import {galleryStep} from './movie.js';
+import {spiral,last,first,palette} from './spiral.js';
 import {createNight} from '../night.js';
 import {createButterfly} from './flight.js';
 const S=T.MathUtils.smoothstep,V=T.Vector3;
@@ -30,13 +32,17 @@ export function ending(renderer,source,sourceCam){
   const mat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,
    uniforms:{tint:{value:new T.Color(sign>0?0xff479d:0x56cbff)},power:{value:0}},
    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float power;void main(){
+   fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float power;uniform float unity;void main(){
     float x=v.x-.5,k=exp(-x*x*360.);
-    gl_FragColor=vec4(tint+.44*k,(k+.48*exp(-x*x*24.))*power*(.57+.43*v.y));
+    vec3 hue=tint;
+    ${response`hue=mix(hue,vec3(1.,.69,.95),unity*smoothstep(.61,1.,v.y));`}
+    gl_FragColor=vec4(hue+.44*k,(k+.48*exp(-x*x*24.))*power*(.57+.43*v.y));
    }`});
+  mat.uniforms.unity={value:0};
   const streak=new T.Mesh(geo,mat);streak.frustumCulled=false;streak.renderOrder=1020;scene.add(streak);
   return {bird,sign,geo,mat};
  });
+ const nextShade=new V();
  const burst=new T.BufferGeometry();
  const seeds=Array.from({length:640},(_,i)=>new V(Math.sin(i*14.37),Math.cos(i*7.61),Math.sin(i*41)).multiplyScalar(.35+1.6*(i%37)/37));
  burst.setAttribute('position',new T.BufferAttribute(new Float32Array(1920),3));
@@ -61,7 +67,8 @@ export function ending(renderer,source,sourceCam){
   motion.frame(camera,look);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   const local=S(q,1.02,2.09),heart=S(q,.912,1.022),finish=S(q,2,2.17),y=2.51*unfold*(1-pull);
-  const size=heart*(1.75-.55*unfold+1.39*finish);
+  const beat=live?Math.exp(-(((q-.977)/.031)**2))+.55*Math.exp(-(((q-1.037)/.024)**2)):0;
+  const size=heart*(1+.063*beat)*(1.75-.55*unfold+1.39*finish);
   night.update(.76+.24*local,dt,time*1000,false,{sky:S(q,.06,.51),heart,y,size,gallery:1-unfold,q:travel,motion});
   sourceCam.updateMatrixWorld();
   base.copy(source.position).applyMatrix4(sourceCam.matrixWorldInverse);
@@ -72,6 +79,15 @@ export function ending(renderer,source,sourceCam){
   // Draw each half from the shared lower crossing to the meeting of the beaks.
   if(arcFit!==fit){arcFit=fit;arc=new T.CatmullRomCurve3([[0,-3.08],[1.38,-1.89],[2.84,-.35],[3.16,1.34],[2.53,2.47],[1.33,2.73],[.55,1.91],[.29,1.51],[0,1.32]].map(([x,y])=>new V(x*fit,y*(.62+.38*fit),-10)));}
   const tip=arc.getPoint(1);
+  if(live){
+   const loc=travel+3.93;
+   const index=T.MathUtils.clamp((loc-first)/galleryStep,0,palette.length-1);
+   const i=Math.floor(index),next=Math.min(i+1,palette.length-1);
+   const shade=gem.uniforms.echo.value;
+   shade.setFromColor(palette[i]).lerp(nextShade.setFromColor(palette[next]),S(index-i,0,1))
+    .multiplyScalar(.54*S(loc,first-.21,first)*(1-S(loc,last,last+.39))*(.73+.27*Math.cos(index*2*Math.PI)));
+   shade.x+=beat*.52;shade.y+=beat*.32;shade.z+=beat*.21;
+  }
   const point=(s,sign,v)=>{
    arc.getPointAt(T.MathUtils.clamp((s-.39)/.51,0,1),v);v.x*=sign;return v;
   };
@@ -90,6 +106,7 @@ export function ending(renderer,source,sourceCam){
    return v.lerp(start,1-S(s,sign<0?.245:.14,.383));
   }
   for(const {bird,sign,geo,mat} of pair){
+   mat.uniforms.unity.value=S(q,.75,.905);
    const opacity=(sign>0?S(q,0,.035):S(q,.018,.128)*(.42+.58*S(q,.16,.3)))*(1-S(q,.9,.934));
    bird.visible=opacity>.001;
    bird.traverse(o=>{if(o.material){if(o.isMesh)o.material.uniforms.opacity.value=opacity;else o.material.opacity=.32*opacity}});
@@ -123,14 +140,22 @@ export function ending(renderer,source,sourceCam){
    }
   }
   flash.position.y=tip.y;
-  flash.material.uniforms.power.value=1.04*Math.exp(-Math.pow((q-.918)/.016,2));
+  flash.material.uniforms.power.value=.14*beat+1.04*Math.exp(-Math.pow((q-.918)/.016,2));
   sparks.material.opacity=S(q,.898,.924)*(1-S(q,1.02,1.118));
+  if(live){
+   const draw=S(q,.56,.825)*(1-S(q,.87,.916));
+   sparks.material.opacity+=.39*draw;
+   sparks.material.color.setRGB(.96,.56+.18*S(q,.87,.93),1.-.54*S(q,.87,.93));
+  }
   if(sparks.material.opacity>0){
    const expansion=1-Math.pow(1-S(q,.9,1.028),2),scatter=.05+.52*S(q,.99,1.12);
    const burstPoint=new V();
    seeds.forEach((v,i)=>{
     const dest=point(.39+.51*(i%320)/319,i<320?-1:1,burstPoint);
-    dest.multiplyScalar(.81+.34*expansion).setZ(-10).lerp(tip,1-expansion).addScaledVector(v,scatter);
+    if(live&&q<.9){
+     const gather=S(q,.57,.84);
+     dest.addScaledVector(v,1.1-.98*gather).lerp(tip,S(q,.843,.9));
+    }else dest.multiplyScalar(.81+.34*expansion).setZ(-10).lerp(tip,1-expansion).addScaledVector(v,scatter);
     burst.attributes.position.setXYZ(i,dest.x,dest.y,dest.z);
    });burst.attributes.position.needsUpdate=true;
   }
