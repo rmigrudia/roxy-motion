@@ -1,6 +1,6 @@
 import {createPlayback} from './core/playback.js';
 import {placeCamera,applyLens} from './core/camera.js';
-import {createQuality} from './core/quality.js?rev=v56';
+import {createQuality} from './core/quality.js?rev=viewport2';
 import {createSceneRenderer} from './core/render.js';
 import {installCapture} from './core/capture.js';
 import {createSound} from './audio-controls.js';

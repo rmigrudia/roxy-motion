@@ -79,7 +79,7 @@ export function spiral(parent,camera){
   mesh.frustumCulled=false;mesh.renderOrder=1002.8;root.add(mesh);return mesh;
  });
  let hit=-1,down,heart,heartFit,lastLabel;
- function move(e){cursor.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)}
+ function move(e){const r=canvas.getBoundingClientRect();cursor.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2)}
  canvas.addEventListener('pointermove',move);
  canvas.addEventListener('pointerdown',e=>{move(e);down=[e.clientX,e.clientY]});
  canvas.addEventListener('pointerleave',()=>cursor.set(5,5));

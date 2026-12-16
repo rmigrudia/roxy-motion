@@ -148,7 +148,7 @@ export function astral(renderer,recording){
  if(!recording){
   canvas.addEventListener('pointermove',e=>{
    if(!e.isPrimary)return;
-   mouse=new V(e.clientX/innerWidth,1-e.clientY/innerHeight);
+   const r=canvas.getBoundingClientRect();mouse=new V((e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height);
    if(!last)last=mouse.clone();
    changed=true;
   });
