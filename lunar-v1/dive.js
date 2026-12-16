@@ -15,7 +15,7 @@ export async function dive(renderer,images,skyMap){
  const finale=ending(renderer,plane.plane,cam);
  const reflectFlight=waterMirror(out,plane);
 
- const water=new T.WebGLRenderTarget(1,1),air=new T.WebGLRenderTarget(1,1);
+ const water=new T.WebGLRenderTarget(1,1),air=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
  const u={flightAnchor:{value:new T.Vector3()},shadeCenter:{value:new T.Vector3()},surge:{value:0},whalePos:{value:new T.Vector3()},time:{value:0},fade:{value:1},p:{value:0},aspect:{value:1},sun:{value:images[1]},under:{value:water.texture},above:{value:air.texture}};
  function quad(s,frag){
  const m=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:vert,fragmentShader:frag,depthWrite:false,depthTest:false,transparent:s===out}));
@@ -202,7 +202,8 @@ export async function dive(renderer,images,skyMap){
  float a=k>.946?exp(-abs(d-.4)*34.)*(1.-gl_PointCoord.y):exp(-d*d*16.);
  gl_FragColor=vec4(k<.28?vec3(1.,.64,.2):vec3(.53,.92,1.),a*f*.77);}`}));
  sea.add(bubbles);
- const update=(p,t,dt,aspect,still,motion)=>{
+ const tips=[-1,1].map(()=>Object.assign(new T.Vector3(),{downstream:new T.Vector3()}));
+ const update=(p,t,dt,aspect,still,motion,target=null)=>{
  u.surge.value=motion.rush;
  u.aspect.value=cam.aspect=aspect;u.p.value=p;u.time.value=t;
  const w=Math.min(1920,canvas.width,Math.round(1300*aspect)),h=Math.round(w/aspect);
@@ -244,28 +245,29 @@ export async function dive(renderer,images,skyMap){
  const phase=Math.min(1.08242,.401+(p-.868)*.41);
  cam.fov=55;cam.updateProjectionMatrix();
  const view=plane.update(phase,dt,t*1000,q,motion);
- cam.fov+=view.fov;cam.updateProjectionMatrix();clouds(t,w,h,plane.plane,motion,still,dt);
- // Keep advancing the rig through emergence. Even the tallest wave cannot
- // expose the sky until -1.44 + 1 + .16*1.68 + .085 + 1.82*b > -.04.
- if(S(p,.868,1.02)>.024)renderer.render(sky,cam);
+ cam.fov+=view.fov;cam.updateProjectionMatrix();
+ // Keep advancing the rig and adaptive budget while the sky is hidden.
+ const visible=S(p,.868,1.02)>.024;
+ clouds(t,w,h,plane.plane,motion,still,dt,visible);
+ if(visible)renderer.render(sky,cam);
  if(transitions&&p<1.10){
   cam.updateMatrixWorld();
   u.flightAnchor.value.copy(plane.plane.position).project(cam);
  }
  }
  reflectFlight(q,t,cam);
- renderer.setRenderTarget(null);renderer.autoClear=p>=0;if(q<.51)renderer.render(out,cam);renderer.autoClear=true;
+ renderer.setRenderTarget(target);renderer.autoClear=p>=0;if(q<.51)renderer.render(out,cam);renderer.autoClear=true;
  if(q>=.51)plane.plane.scale.setScalar(.78*Math.min(1,.51+aspect*.56));
  if(q>0)return finale(q,t,dt,aspect,still,motion);
  if(canvas.style.cursor)canvas.style.cursor='';
  if(p>.99){
   // Sample both trailing corners in the same projection as the visible aircraft.
-  const wing=(side,z)=>new T.Vector3(side*1.18,0,z).applyMatrix4(plane.plane.matrixWorld).project(cam);
-  return [-1,1].map(side=>{
-   const point=wing(side,1.02);
-   point.downstream=wing(side,1.78);
-   return point;
-  });
+  for(let i=0;i<2;i++){
+   const x=i?1.18:-1.18;
+   tips[i].set(x,0,1.02).applyMatrix4(plane.plane.matrixWorld).project(cam);
+   tips[i].downstream.set(x,0,1.78).applyMatrix4(plane.plane.matrixWorld).project(cam);
+  }
+  return tips;
  }
  };
  const prepareTarget=target=>{

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星核月冕 · V10 流畅度报告</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0a1020;color:#ecf4fa;max-width:1130px;margin:5vh auto;padding:0 4vw;font:16px/1.65 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(26px,4vw,42px);font-weight:550;letter-spacing:.025em;margin:8px 0 12px}
+small,th{color:#ffdbad}a{color:#87e5d5}p{color:#b7c3d9;margin:.7em 0}
+nav{display:flex;gap:.45rem;flex-wrap:wrap;margin:1.35rem 0}
+button{cursor:pointer;color:inherit;background:#17243a;border:1px solid #334057;border-radius:24px;padding:10px 16px;font-size:14px}
+button[aria-pressed=true]{color:#102035;background:#a1eddd}
+section{overflow:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;white-space:nowrap;line-height:1.55;text-align:right}
+td,th{padding:.7em .6em;border-bottom:1px solid #25334c;font-weight:400}
+td:first-child,th:first-child{text-align:left}
+b{color:#92e6d8;font-weight:550}td:nth-child(2){min-width:155px}tr:hover{background:#17243a}
+i{display:block;height:3px;background:#93a6c5;margin:4px 0 0 auto;border-radius:4px}
+i+i{background:#92e6d8}
+details{padding:16px 0}summary{cursor:pointer}
+</style>
+<header><small>ROXY　/　MOTION STUDY　10</small><h1>星核月冕 · 滚动流畅度</h1>
+<a href="../../?sea&v10">打开 V10</a>　<a href="samples.json">原始数据</a>　<a href="summary.json">汇总数据</a></header>
+<nav></nav><p id="caption"></p>
+<div>每格从左到右为 V9 → <b>V10</b>。帧率越高越好，其他时间和次数越低越好。</div>
+<section><table>
+<thead><tr><th>场景</th><th>平均帧率 FPS</th><th>95% 帧间隔上限 ms</th><th>超过 50 ms 次数</th><th>最慢一帧 ms</th></tr></thead>
+<tbody></tbody></table></section>
+<p id="description"></p>
+<details><summary>每轮帧率与实际画布宽度</summary><section><table><thead><tr><th>场景</th><th>版本</th><th>FPS</th><th>画布宽度 px</th><th>帧数</th></tr></thead><tbody id="runs"></tbody></table></section></details>
+<p>Chrome 无头浏览器，1920 × 1080 视口，显示缩放 1 倍。等待资源载入后预热 1.8 秒，按动画帧发送滚轮输入，记录相邻帧时间。固定档锁定网站原有的交互高画质，画布宽 1712 像素。日常档保留自适应机制，画布和云海内部绘制尺寸可随负载变化。</p>
+<p>整段滚动把 86 秒故事压缩为 12 秒连续滚动输入，未计入停下后镜头追上目标的时间。平均帧率按总帧数除以总时间计算。不同显卡和不同画质策略应分别看待，系统负载、供电和温度都会影响结果。</p>
+<script>
+const groups=[
+ ['fixed','核显 · 固定档',['oldE','newE','newF','oldF']],
+ ['gpu','独显 · 固定档',['oldG','newG','newJ','oldJ']],
+ ['normal','核显 · 日常九段',['newH','oldH']],
+ ['gpuNormal','独显 · 日常档',['oldI','newI']]
+];
+const tables=document.querySelectorAll('tbody');
+const nav=document.querySelector('nav');
+Promise.all(['summary','samples'].map(f=>fetch(f+'.json').then(r=>r.json()))).then(([stats,raw])=>{
+ function show([id,label,ids]){
+  const data=stats[id],first=raw[ids[0]],max=Math.max(...data.flatMap(r=>[r.old.fps,r.new.fps]));
+  const gpu=first.renderer.includes('NVIDIA')?'RTX 5060 Laptop':'Intel UHD';
+  document.querySelector('#caption').textContent=gpu+'　·　Chrome '+first.chrome+'　·　每版 '+ids.length/2+' 轮';
+  for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===label));
+  const field=(a,b)=>a+' → <b>'+b+'</b>';
+  const bar=f=>'<i style="width:'+100*f/max+'%"></i>';
+  tables[0].innerHTML=data.map(r=>'<tr><td>'+r.name+'</td>'+['fps','p95','slow','max'].map(k=>'<td>'+field(r.old[k],r.new[k])+(k==='fps'?bar(r.old.fps)+bar(r.new.fps):'')+'</td>').join('')+'</tr>').join('');
+  tables[1].innerHTML=first.rows.map((r,i)=>ids.map((key,j)=>{
+   const s=raw[key].rows[i];return '<tr><td>'+s.name+'</td><td>'+(key.startsWith('old')?'V9':'V10')+' · '+(j+1)+'</td><td>'+s.fps+'</td><td>'+s.widths.join(' / ')+'</td><td>'+s.n+'</td></tr>'
+  }).join('')).join('');
+  document.querySelector('#description').textContent=id==='normal'?'九段各 1.4 秒，云海段包含部分俯冲。九段合计不包含场景间等待。':'破水 1.4 秒、云海平飞 2.8 秒、俯冲 2.2 秒。全程为独立的 12 秒滚动测试。';
+ }
+ for(const group of groups){const b=document.createElement('button');b.textContent=group[1];b.onclick=()=>show(group);nav.append(b)}
+ show(groups[0]);
+}).catch(e=>{document.querySelector('#caption').textContent='数据载入失败，请通过本地预览服务打开。'})
+</script></html>

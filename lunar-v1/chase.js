@@ -98,6 +98,7 @@ export function createPaperFlight(scene,camera,canvas){
  stars.frustumCulled=false;stars.renderOrder=999.1;scene.add(stars);
  const still=matchMedia('(prefers-reduced-motion: reduce)');
  const up=new V(0,1,0),m=new T.Matrix4(),quat=new T.Quaternion(),delta=new V();
+ const rollAxis=new V(0,0,1),bankRotation=new T.Quaternion();
  const points=Array.from({length:count},()=>new V());
  const fract=x=>x-Math.floor(x);
  return {plane,body:mesh,ribbon,update(p,dt,now,exit=0,motion){
@@ -115,7 +116,7 @@ export function createPaperFlight(scene,camera,canvas){
   function pose(s,v,q){
    path(s,v);const f=path(s+.001,delta);
    m.lookAt(v,f,up);q.setFromRotationMatrix(m);
-   q.multiply(new T.Quaternion().setFromAxisAngle(new V(0,0,1),amp*((.49*Math.cos(7.6*s+.18)+.19*Math.sin(12*s))*(1-S(s,1.6,1.87))+.59*S(s,1.82,2.03)-.97*S(s,2.16,2.39))));
+   q.multiply(bankRotation.setFromAxisAngle(rollAxis,amp*((.49*Math.cos(7.6*s+.18)+.19*Math.sin(12*s))*(1-S(s,1.6,1.87))+.59*S(s,1.82,2.03)-.97*S(s,2.16,2.39))));
   }
   pose(t,plane.position,plane.quaternion);
   const size=.78*Math.min(1,.51+camera.aspect*.56);plane.scale.setScalar(size);

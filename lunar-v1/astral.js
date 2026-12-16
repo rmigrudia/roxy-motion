@@ -154,7 +154,18 @@ export function astral(renderer,recording){
   });
   for(const key of ['pointerleave','pointercancel','pointerdown'])canvas.addEventListener(key,()=>{last=mouse=null;changed=false});
  }
- return (pos,time,delta,auto,actors=[],still=false,drift=0)=>{
+ // When the fluid pass is certain to run, let the ocean write its graded
+ // pixels straight into a sampleable RGBA8 target. Keep the copy fallback
+ // for idle frames, export MSAA, and shots layered over another scene.
+ const direct=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+ let captured=false;
+ function destination(){
+  captured=!recording&&life>0;
+  if(!captured)return null;
+  direct.setSize(canvas.width,canvas.height);
+  return direct;
+ }
+ const flow=(pos,time,delta,auto,actors=[],still=false,drift=0)=>{
   if(still){life=0;last=mouse=null;changed=false;prior=[];return}
   const idx=worlds.findLastIndex(w=>w.p<=pos+.065);
   const end=worlds[idx],start=worlds[Math.max(0,idx-1)],mix=T.MathUtils.smoothstep(pos,end.p-.065,end.p+.065);
@@ -220,7 +231,9 @@ export function astral(renderer,recording){
   ['glass','ink','dust','lifetime','lift','spin','radius'].forEach((key,i)=>un[key].value=T.MathUtils.lerp(start.values[i],end.values[i],mix));
   un.duet.value=!wings&&vars.power[1]>0?1:0;
   un.dt.value=dt;un.clock.value=time;
-  renderer.copyFramebufferToTexture(screen);
+  if(!captured)renderer.copyFramebufferToTexture(screen);
+  un.screen.value=captured?direct.texture:screen;
+  captured=false;
   un.field.value=a.texture;pass(0,b);
   un.field.value=b.texture;pass(1,div);
   for(let i=0;i<(recording?8:compact?3:5);i++){
@@ -229,5 +242,14 @@ export function astral(renderer,recording){
   un.pressure.value=p.texture;pass(3,a);
   un.field.value=a.texture;pass(4,null);
  };
+ flow.destination=destination;
+ // Compile the five passes independently before the first moving streak.
+ flow.warmup=materials.map(material=>()=>renderer.compileAsync(new T.Mesh(quad.geometry,material),cam));
+ flow.warmup.push(()=>{
+  if(screen)return;
+  allocate();
+  for(const rt of [a,b,p,q,div])renderer.initRenderTarget(rt);
+ });
+ return flow;
 }
 

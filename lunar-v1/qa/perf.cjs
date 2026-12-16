@@ -5,9 +5,9 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
 const fixed=process.env.ROXY_FIXED==='1';
 const out=path.resolve(__dirname,'../proof',process.env.ROXY_RESULT||(process.argv[2]?'before.json':'after.json'));
 fs.mkdirSync(path.dirname(out),{recursive:true});
-const segments=[['月冕',0,.63],['隧道',.88,1.29],['深海',1.5,2.12],['破水',2.21,2.48],['云海',2.5,3.19],['海面',3.3,3.91],['双机',4.1,4.94],['相册',5.24,6.68],['收尾',7,7.82]];
+const segments=process.env.ROXY_SWEEP?[['破水',2.21,2.48],['云海',2.5,2.91],['俯冲',2.91,3.27],['全程',0,7.84]]:[['月冕',0,.63],['隧道',.88,1.29],['深海',1.5,2.12],['破水',2.21,2.48],['云海',2.5,3.19],['海面',3.3,3.91],['双机',4.1,4.94],['相册',5.24,6.68],['收尾',7,7.82]];
 serve(root,async url=>{
- const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
+ const b=await chromium.launch({executablePath:chrome,args:process.env.ROXY_GPU==='1'?['--force-high-performance-gpu']:['--enable-unsafe-swiftshader']});
  try{
  const p=await b.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1,reducedMotion:'no-preference'});
  const errors=[];
@@ -53,13 +53,14 @@ serve(root,async url=>{
    const until=performance.now()+5000;
    while(Math.abs(progress()-start)>.001&&performance.now()<until)await frame();
    if(Math.abs(progress()-start)>.01)throw Error(name+' missed start '+progress());
+   const duration=name==='全程'?12000:name==='俯冲'?2200:end===2.91?2800:1400;
    const widths=new Set(),samples=[];
    let time=await frame(),begin=time,prev=start;
    do{
-    const target=start+(end-start)*Math.min(1,(time-begin+16)/1400);
+    const target=start+(end-start)*Math.min(1,(time-begin+16)/duration);
     wheel(target-prev);prev=target;
     const next=await frame();samples.push(next-time);time=next;widths.add(c.width);
-   }while(time-begin<1400);
+   }while(time-begin<duration);
    const sorted=samples.slice().sort((a,b)=>a-b);
    const pct=q=>+sorted[Math.ceil(sorted.length*q)-1].toFixed(1);
    rows.push({name,samples:samples.map(v=>+v.toFixed(2)),n:samples.length,widths:[...widths],fps:+(samples.length*1000/(time-begin)).toFixed(1),median:pct(.5),p95:pct(.95),max:pct(1),over50:samples.filter(x=>x>50).length});

@@ -38,7 +38,11 @@ export function createSceneRenderer({renderer,scene,guide,tunnel,cam,blend,u,pas
         renderer.autoClear=true;
       }
     }
-    if(ocean&&depth>-.18)actors=ocean(depth,u.t.value,dt,cam.aspect,reduced.matches,motion);
+    if(ocean&&depth>-.18){
+      const single=depth>=0&&depth<=2.53&&!reduced.matches&&!plain;
+      const target=single?flow.destination?.():null;
+      actors=ocean(depth,u.t.value,dt,cam.aspect,reduced.matches,motion,target);
+    }
     flow(progress,u.t.value,dt,playing||recording,actors,reduced.matches||plain,motion.drift);
     const stagePan=actors?.length?(actors[0].x+(actors[1]?.downstream?actors[1].x:actors[0].x))*.5:0;
     return stagePan;

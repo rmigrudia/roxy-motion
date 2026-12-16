@@ -23,6 +23,7 @@ function field(){
 }
 const vert='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 export async function stratus(sky,cam,renderer,sunset,sea){
+ const film=new URLSearchParams(location.search).has('render');
  const volume=new T.WebGLRenderTarget(1,1,{depthBuffer:false}),layer=new T.Scene();
  const u={stride:{value:1},wakeOrigin:{value:new T.Vector3()},wakeAxis:{value:new T.Vector3()},wakeForce:{value:0},tip:{value:new T.Vector3()},density:{value:field()},sunset:{value:sunset},sea:{value:sea},image:{value:volume.texture},clock:{value:0},lens:{value:new T.Vector2()},basis:{value:cam.matrixWorld}};
  function quad(scene,fragmentShader,order,transparent=false){
@@ -42,21 +43,25 @@ export async function stratus(sky,cam,renderer,sunset,sea){
   // Carve a turbulent, widening corridor downstream of the aircraft.
   vec3 rel=p-wakeOrigin;
   float aft=dot(rel,wakeAxis);
+  // Outside this interval gate is exactly zero, including both shadow probes.
+  float hole=0.;
+  if(aft> -1.4 && aft<14.){
   vec3 radial=rel-aft*wakeAxis;
   float radius=1.08+.105*clamp(aft,0.,12.)+.52*(bank-.5);
   ${response`
   float pierce=smoothstep(.34,.81,abs(wakeAxis.y))*(1.-smoothstep(5.,17.,abs(wakeOrigin.y+20.)));
-  if(pierce>0. && aft>-1.4 && aft<14.){
+  if(pierce>0.){
    float curl=fb(f*5.3+radial*.18);
    radius+=pierce*(.47+.068*clamp(aft,0.,10.)+1.65*(curl-.5));
   }
   `}
   float r2=dot(radial,radial)/(radius*radius);
   float gate=wakeForce*smoothstep(-1.4,.65,aft)*(1.-smoothstep(4.,14.,aft));
-  float hole=gate*(1.-smoothstep(.14,1.4,r2)-.22*(1.-smoothstep(.1,1.1,abs(r2-1.6))));
+  hole=gate*(1.-smoothstep(.14,1.4,r2)-.22*(1.-smoothstep(.1,1.1,abs(r2-1.6))));
   ${response`
-  hole+=pierce*gate*(.42*exp(-r2)-.24*exp(-abs(r2-1.25)*2.));
+  if(pierce>0.)hole+=pierce*gate*(.42*exp(-r2)-.24*exp(-abs(r2-1.25)*2.));
   `}
+  }
   float n=fb(f)*.78+.22*fb(f*4.8);
   n+=.285*exp(-abs(p.y+20.)*.28-abs(p.z+68.)*.095);
   n+=.06*sin(p.z*.23+p.x*.12);
@@ -148,9 +153,8 @@ export async function stratus(sky,cam,renderer,sunset,sea){
    float m=cloud(p);
    if(m>.003){
     float a=1.-exp(-m*stepLen*.85);
-    float shadow;
-    if(stride>1.)shadow=cloud(p+sun*2.16);
-    else shadow=cloud(p+sun*1.65)*.68+cloud(p+sun*4.)*.32;
+    // The live presets all use stride > 1; compile only the probes each mode needs.
+    float shadow=${film?'cloud(p+sun*1.65)*.68+cloud(p+sun*4.)*.32':'cloud(p+sun*2.16)'};
     float glow=clamp(.42+(m-shadow)*1.18+.023*(p.y+17.),0.,1.);
     vec3 col=mix(vec3(.102,.106,.235),vec3(.79,.45,.40),glow);
     col+=vec3(.32,.38,.28)*pow(glow,3.);
@@ -172,9 +176,9 @@ export async function stratus(sky,cam,renderer,sunset,sea){
  }`,-1);
  quad(sky,'uniform sampler2D image;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(image,v).rgb,1.);}',-5);
  const foreground=quad(sky,'uniform sampler2D image;varying vec2 v;void main(){vec4 a=texture2D(image,v);gl_FragColor=vec4(a.rgb,smoothstep(.06,1.,a.a)*.84);}',1005,true);
- const film=new URLSearchParams(location.search).has('render');
+
  let budget=0,frames=0,cost=0,last=-1;
- const update=(time,w,h,plane,motion,still,dt)=>{
+ const update=(time,w,h,plane,motion,still,dt,visible)=>{
   // Keep the cloud budget across repeated visits. Do not count the entry hitch.
   if(!film&&dt>0&&time-last<.12){
    cost+=Math.min(dt,.06);
@@ -184,6 +188,7 @@ export async function stratus(sky,cam,renderer,sunset,sea){
    }
   }
   last=time;
+  if(!visible)return;
   // Front opacity comes exclusively from samples closer than 8 in [-34,-4].
   foreground.visible=cam.position.y>=-42.1&&cam.position.y<=4.1;
   const above=plane.position.y>-35;

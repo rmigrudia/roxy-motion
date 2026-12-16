@@ -52,6 +52,7 @@ export function ending(renderer,source,sourceCam){
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec2 v;uniform float power;void main(){vec2 d=v-.5;gl_FragColor=vec4(1.,.74,.52,(1.-smoothstep(.27,.49,length(d)))*power*(exp(-length(d)*8.)+exp(-length(d*vec2(5.,115.)))));}`}));
  flash.position.z=-10;flash.renderOrder=1026;scene.add(flash);
+ const startPoint=new V(),trailDelta=new V(),trailOffset=new V(),trailPrev=new V(),trailPoint=new V();
  const base=new V(),rot=new T.Quaternion(),target=new T.Quaternion(),axis=new V(0,1,0);
  let arc,arcFit;
  const update=(q,time,dt,aspect,still,motion)=>{
@@ -100,7 +101,7 @@ export function ending(renderer,source,sourceCam){
     v.z+=sign*.56*Math.sin(t*3.14);
    }
    if(s>=.383)return v;
-   const start=base.clone();
+   const start=startPoint.copy(base);
    if(sign<0)reflectedCenter(start,s,time,aspect);
    else {start.y+=.18*S(s,0,.2);start.x+=wide*.77*S(s,.02,.19)}
    return v.lerp(start,1-S(s,sign<0?.245:.14,.383));
@@ -129,15 +130,15 @@ export function ending(renderer,source,sourceCam){
    const ink=transitions?1-.58*S(q,.325,.39)+.58*S(q,.39,.45):1-S(q,.32,.39)+S(q,.39,.45);
    mat.uniforms.power.value=S(q,trailStart,.255)*ink*(1-S(q,.955,1.065));
    if(mat.uniforms.power.value>0){
-    const pos=geo.attributes.position,prev=new V(),v=new V(),qu=new T.Quaternion();
+    const pos=geo.attributes.position,prev=trailPrev,v=trailPoint;
     for(let i=0;i<=110;i++){
      // Let the incoming ribbon run off the end as the heart begins, without a blank frame.
      const head=Math.min(.9,q);
      const s=transitions?T.MathUtils.lerp(head,Math.max(Math.min(q,trailStart),T.MathUtils.lerp(q-.132,.39,S(q,.39,.53))),i/110)
        :q<.39?Math.max(Math.min(q,trailStart),q-i*.0012):T.MathUtils.lerp(head,.39,i/110);
      at(s,sign,v);
-     const d=i?v.clone().sub(prev):at(s-.002,sign,new V()).sub(v);
-     const off=new V(-d.y,d.x,0).normalize().multiplyScalar(.165);
+     const d=i?trailDelta.subVectors(v,prev):at(s-.002,sign,trailDelta).sub(v);
+     const off=trailOffset.set(-d.y,d.x,0).normalize().multiplyScalar(.165);
      pos.setXYZ(i*2,v.x-off.x,v.y-off.y,v.z);
      pos.setXYZ(i*2+1,v.x+off.x,v.y+off.y,v.z);prev.copy(v);
     }

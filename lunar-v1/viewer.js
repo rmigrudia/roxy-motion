@@ -145,7 +145,7 @@ addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{old=performance.now()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-import {astral} from './astral.js?rev=v56';
+import {astral} from './astral.js';
 const flow=astral(renderer,recording);
 const renderScenes=createSceneRenderer({renderer,scene,guide,tunnel,cam,blend,u,passage,fly,ocean,motion,flow,reduced,recording});
 function draw(now){
@@ -179,6 +179,7 @@ if(full&&!recording){
  const queue=[];
  const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
  if(parallel){
+  for(const job of flow.warmup??[])queue.push(()=>clock.progress<.45&&job());
   for(const job of passage.warmup)queue.push(()=>clock.progress<.704&&job());
  }
  for(const map of new Set([...art,...ocean.textures])){
