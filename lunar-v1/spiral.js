@@ -93,7 +93,7 @@ export function spiral(parent,camera){
  if(!root.visible){if(hit!==-1)canvas.style.cursor='';hit=-1;return}
  const active=Math.round(seg),t=now*.001,aspect=camera.aspect,fit=Math.min(1,aspect*1.24);
  if(lastLabel!==active){lastLabel=active;label.textContent=String(active+1).padStart(2,'0')+'　/　10　　 '+names[active];}
- const shift=seg+.055*Math.sin(seg*Math.PI*2)*-1;
+ const shift=seg+(motion.direction ? .097 : .055)*Math.sin(seg*Math.PI*2)*-1;
  const range=6.96+.46*motion.rush*(1-pull)+Math.max(0,1/aspect-1)*2.6+.55*Math.sin(seg*Math.PI)**2;
  if(heartFit!==fit){heartFit=fit;heart=new T.CatmullRomCurve3([[0,-3.36],[1.58,-2.15],[3.58,-.15],[4,1.28],[3.42,2.49],[2,2.96],[.85,2.55],[0,1.58]].map(([x,y])=>new V(x*fit,y*(.6+.4*fit),-12.8)));}
  function place(i,k,v,card=false){

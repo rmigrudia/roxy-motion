@@ -102,6 +102,8 @@ sync();
 let old=0;
 const recording=new URLSearchParams(location.search).has('render')&&!!ocean;
 import {gravity} from './gravity.js?rev=finish2';
+import {direction} from './core/direction.js';
+const cinema=full&&!params.has('classic')?direction:null;
 const motion=gravity();
 const play=$('#play');
 play.hidden=!ocean;
@@ -159,6 +161,7 @@ function draw(now){
  pose=placeCamera(cam,pose,target,k);
  const previous=clock.advance(dt,k,reduced.matches);
  const {progress,seconds,playing}=clock;
+ motion.direction=!reduced.matches&&!plain&&view===0?cinema:null;
  motion.update(progress,previous,dt,reduced.matches||plain||view!==0,!playing&&!recording);
  if(params.has("motionTest"))canvas.dataset.motion=JSON.stringify([progress,0,motion.roll,motion.rush]);
  u.soft.value=motion.focus*1.7;

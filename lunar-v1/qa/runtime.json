@@ -11,6 +11,7 @@
   "lunar-v1/compat.css",
   "lunar-v1/core/camera.js",
   "lunar-v1/core/capture.js",
+  "lunar-v1/core/direction.js",
   "lunar-v1/core/playback.js",
   "lunar-v1/core/quality.js",
   "lunar-v1/core/render.js",

@@ -82,8 +82,9 @@ export function flight(scene){
   const extra=Math.max(0,1/cam.aspect-1);
   eye.set(lag.x,lag.y,lag.z+back+extra*3.1*(1-smooth(p,.42,1)));
   if(still){eye.x*=.48;eye.y*=.48}
-  cam.position.lerp(eye,follow);
   aim.copy(q).addScaledVector(v,(.34+.16*motion.drift)*(1-turn)+.035);
+  motion.direction?.butterfly(eye,aim,p,cam.aspect);
+  cam.position.lerp(eye,follow);
   const rot=cam.quaternion.clone();cam.lookAt(aim);
   cam.quaternion.slerp(rot,1-follow);
   if(!still)cam.rotateZ(-.115*follow*v.y);

@@ -57,6 +57,7 @@ export function ending(renderer,source,sourceCam){
   const look=S(travel,.04,.35),browse=S(travel,1.05,1.34)*(1-pull);
   camera.position.set(0,0,0);camera.quaternion.identity();
   camera.fov=55+motion.rush*look*(1.2+1.5*browse);
+  motion.direction?.finale(camera,travel,aspect);
   motion.frame(camera,look);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   const local=S(q,1.02,2.09),heart=S(q,.912,1.022),finish=S(q,2,2.17),y=2.51*unfold*(1-pull);

@@ -164,6 +164,7 @@ export async function dive(renderer,images,skyMap){
  cam.position.x+=g.position.x*.24*follow;
  cam.rotateY(-.042*follow*g.position.x);
  cam.rotateX(follow*(.048+.065*motion.drift));
+ motion.direction?.whale(cam,g.position,p,aspect);
  motion.frame(cam,1-.52*rise);
  cam.updateMatrixWorld();
  const center=u.shadeCenter.value.copy(g.position).project(cam);

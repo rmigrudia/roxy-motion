@@ -125,7 +125,9 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
   if(motion&&!still)cam.fov+=motion.rush*(4+10*thrust)*S(p,.22,.255)*(1-S(p,.323,.35));
   const drift=still?0:1-sprint;
   cam.position.set(drift*(offset.x*.52+.22*Math.sin(z*.12)),drift*offset.y*.36,-z);
-  cam.lookAt(0,0,-z-32);if(motion)cam.rotateZ(motion.roll*(1+.6*thrust));cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  if(motion?.direction&&p>.222&&p<.323)motion.direction.passage(cam,p,z);
+  else cam.lookAt(0,0,-z-32);
+  if(motion)cam.rotateZ(motion.roll*(1+.6*thrust));cam.updateProjectionMatrix();cam.updateMatrixWorld();
   u.vp.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   const old=renderer.getRenderTarget();
   renderer.setRenderTarget(base);renderer.render(rear,cam);

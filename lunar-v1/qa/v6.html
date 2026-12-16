@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星核月冕 · 运镜对照</title>
+<style>
+body{margin:5vh auto;padding:0 4vw;max-width:1100px;background:#0a0d1c;color:#fff2e4;font:16px/1.6 system-ui}a,button{color:#ffe1bb}button{background:#232238;border:1px solid #474260;border-radius:2em;padding:8px 15px;margin:3px;cursor:pointer}button:hover{background:#494360}section{display:flex;gap:2vw;margin:2vh 0}figure{width:49%;margin:0}canvas{display:block;width:100%;max-height:52vh;object-fit:contain}figcaption{text-align:center}input{width:100%;accent-color:#ffc68d}small{color:#c7c4d9}
+</style>
+<small>ROXY　 /　 CAMERA STUDY　 06</small><h1>星核月冕 · 运镜对照</h1>
+<nav></nav><section><figure><canvas></canvas><figcaption>V5.6</figcaption></figure><figure><canvas></canvas><figcaption>V6</figcaption></figure></section>
+<input id="seek" type="range" min="0" max="35" value="9" aria-label="选取画面">
+<output></output>　<button id="mode">切换竖屏</button>　<a href="../?sea&v6">体验 V6</a>　<a href="../?sea&classic">旧运镜</a>
+<p><small>拖动查看 36 组同一时刻的缩略图。实际清晰度请以完整体验为准。</small></p>
+<script>
+const times=[0,3.6,5.3,7.2,9,11.7,12.9,14.2,17.8,19.7,21.8,24,26.3,28,30,32,33.6,34.5,36,37.2,39,42,45.8,47.8,49.4,51,52.6,56,57.4,58,59.4,61.4,68,75.5,78,85];
+let mobile=false;
+const sheets=['before','after'].map(name=>[1280,390].map(w=>{const img=new Image();img.onload=draw;img.src='../proof/v6/'+name+w+'.jpg';return img}));
+function draw(){
+ const i=+seek.value,cols=mobile?9:4;
+ document.querySelector('output').value=times[i]+' 秒';
+ document.querySelectorAll('canvas').forEach((c,j)=>{
+ const img=sheets[j][+mobile];if(!img.naturalWidth)return;
+ const w=c.width=img.width/cols,h=c.height=img.height*cols/36;
+ c.getContext('2d').drawImage(img,i%cols*w,Math.floor(i/cols)*h,w,h,0,0,w,h);
+ });
+}
+for(const [label,i] of Object.entries({星蝶:2,隧道:6,鲸鱼:9,升空:13,俯冲:16,心形:25,相册:29,尾声:34})){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>{seek.value=i;draw()};document.querySelector('nav').append(b)
+}
+mode.onclick=()=>{mobile=!mobile;mode.textContent=mobile?'切换横屏':'切换竖屏';draw()};seek.oninput=draw;
+</script></html>

@@ -104,12 +104,13 @@ export function createPaperFlight(scene,camera,canvas){
   camera.position.z-=2.55*plunge;
   camera.position.y+=3.2+.32*plunge+amp*.76*Math.sin(6*t+.1);
   camera.position.x-=amp*narrow*(3.8*enter+1.4*Math.sin(t*6.7));
+  const aim=path(t+.032-.021*plunge+lead,new V());
+  const bank=motion.direction?.chase(camera,aim,t,narrow)??0;
   // Keep the camera above the wing plane through the pitch break.
   const dorsal=new V(0,1,0).applyQuaternion(plane.quaternion);
   const clearance=delta.subVectors(camera.position,plane.position).dot(dorsal);
   const lift=2.55-clearance;
   camera.position.addScaledVector(dorsal,.5*(lift+Math.hypot(lift,.38))*S(t,.89,1.02));
-  const aim=path(t+.032-.021*plunge+lead,new V());
   aim.y+=(.46-.82*amp*Math.sin(t*7.6))*(1-plunge);
   aim.x+=narrow*amp*(Math.sin(t*7.6)*.68-2.4*enter);
   const skim=S(t,1.62,2.04),split=S(t,2.13,2.5);
@@ -118,7 +119,7 @@ export function createPaperFlight(scene,camera,canvas){
   camera.position.x+=.34*narrow*motion.drift*swing*Math.cos(t*7.6);
   camera.position.y+=.34*motion.rush*swing*(1-plunge);
   camera.lookAt(aim);
-  const roll=amp*(1-skim)*(.095*Math.cos(7.6*(t-.05))-.14*plunge);
+  const roll=bank+amp*(1-skim)*(.095*Math.cos(7.6*(t-.05))-.14*plunge);
   const breach=S(p,.401,.467);
   camera.rotateZ(T.MathUtils.lerp(still.matches?0:.055*Math.sin((.868+(p-.401)/.41)*8),roll,breach));
   motion.frame(camera,T.MathUtils.lerp(.48,1-.6*skim,breach));

@@ -1,10 +1,11 @@
 const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const classic=process.argv[2]==='classic';
 const baseline=process.argv[2]==='baseline';
 const root=process.argv[3]?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
-const output=path.resolve(__dirname,'../proof',baseline?'baseline':'current');
-const reference=path.join(__dirname,'reference.json');
+const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v6/baseline':'v6/current');
+const reference=path.join(__dirname,classic?'reference.json':'reference-v6.json');
 if(baseline&&fs.existsSync(reference))throw Error('Baseline already exists');
 const times=[0,3,8,9,10,12,14,18,23,25,26,27,29,33,34,36,39,43,45,48,51,53,56,60,68,74,79,83,85];
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
@@ -22,7 +23,7 @@ async function capture(url){
    let name=new URL(r.url()).pathname.slice(1);
    files.add(name.endsWith('/')?name+'index.html':name);
   });
-  await page.goto(url+'?sea&render=1');
+  await page.goto(url+'?sea&render=1'+(classic?'&classic':''));
   await page.waitForSelector('canvas[data-ready=yes]');
   await page.waitForLoadState('networkidle');
   info.renderer=await page.evaluate(()=>{
@@ -44,7 +45,7 @@ async function capture(url){
  const json=x=>JSON.stringify(x,null,2)+'\n';
  if(baseline)fs.writeFileSync(reference,json(result),{flag:'wx'});
  else{
-  const ref=require('./reference.json');
+  const ref=require(reference);
   const changes=[...new Set([...Object.keys(ref.frames),...Object.keys(frames)])].filter(k=>json(ref.frames[k])!==json(frames[k]));
   fs.writeFileSync(path.join(output,'results.json'),json({...result,changes}));
   if(changes.length)throw Error('Different frames: '+changes.join(', '));
