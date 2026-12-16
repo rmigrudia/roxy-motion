@@ -25,7 +25,10 @@ export function createSceneRenderer({renderer,scene,guide,tunnel,cam,blend,u,pas
           renderer.autoClear=false;
           if(progress>.57)renderer.clearDepth();
           renderer.render(guide,cam);
-          if(guideActor)actors=[guideActor.position.clone().project(cam)];
+          if(guideActor){
+            actors=[guideActor.position.clone().project(cam)];
+            passage.contact.set(actors[0].x,actors[0].y);
+          }
           renderer.autoClear=true;
         }
       }

@@ -1,4 +1,4 @@
-import {light} from './response.js';
+import {light,bridge} from './response.js';
 import {grade} from './lumen.js';
 import * as T from './vendor/three.js';
 import {createMemories} from './rift-memory.js';
@@ -16,7 +16,7 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const rear=new T.Scene(),front=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.06,225);
  const base=new T.WebGLRenderTarget(1,1),frame=new T.WebGLRenderTarget(1,1);
- const u={blend:blend??{value:1},back:{value:base.texture},image:{value:frame.texture},time:{value:0},vp:{value:new T.Matrix4()},
+ const u={contact:{value:new T.Vector2()},blend:blend??{value:1},back:{value:base.texture},image:{value:frame.texture},time:{value:0},vp:{value:new T.Matrix4()},
   resolution:{value:new T.Vector2()},aspect:{value:1},p:{value:0},rush:{value:0},travel:{value:0}};
  const count=buildHall(rear,front,u);
  const memories=version>=3?createMemories(front,u,art):null;
@@ -33,7 +33,7 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
  }`);bg.material.transparent=false;bg.renderOrder=-10;
  const copy=quad(front,u,'varying vec2 v;uniform sampler2D back;void main(){gl_FragColor=texture2D(back,v);}');
  copy.material.transparent=false;copy.renderOrder=-10;
- const display=quad(scene,u,`${grade}varying vec2 v; uniform sampler2D image;uniform float aspect,p,rush,blend;
+ const display=quad(scene,u,`${grade}varying vec2 v; uniform sampler2D image;uniform float aspect,p,rush,blend; uniform vec2 contact;
  void main(){
   vec2 xy=(v-.5)*vec2(aspect,1.);float d=length(xy);
   vec3 col=texture2D(image,v).rgb;
@@ -76,7 +76,29 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
   col+=vec3(.07,.19,.23)*blueExit*exp(-d*4.)*.43;
   `}
   #ifdef LUNAR
-  gl_FragColor=vec4(finishLight(col,.36-blueExit),blend);
+  float reveal=blend;
+  ${bridge`
+  // Open around the projected butterfly, then let the corridor take the centre.
+  if(blend>0. && blend<1.){
+   vec2 origin=.5*contact*vec2(aspect,1.)*(1.-smoothstep(.08,.65,blend));
+   float radius=length(xy-origin);
+   float front=mix(-.13,.56*length(vec2(aspect,1.))+.14,blend);
+   float wake=front-radius;
+   float iris=smoothstep(-.13,.13,wake);
+   float envelope=4.*blend*(1.-blend);
+   reveal=mix(blend,iris,.86*envelope);
+   col+=vec3(1.,.53,.16)*envelope*(.58*exp(-abs(wake)*49.)+.21*exp(-abs(wake-.055)*26.));
+  }
+  // Match the direction of the descending rays before the first sea frame.
+  float sink=smoothstep(.282,.316,p);
+  if(sink>0.){
+   float rayFan=xy.x/(1.26-v.y);
+   float shafts=pow(.5+.5*cos(rayFan*24.+.44*sin(rayFan*13.)),5.);
+   col=mix(col,col*vec3(.53,.86,1.08)+vec3(.0,.071,.11),sink*.76);
+   col+=vec3(.09,.56,.7)*sink*shafts*v.y*v.y*.29;
+  }
+  `}
+  gl_FragColor=vec4(finishLight(col,.36-blueExit),reveal);
   #else
   gl_FragColor=vec4(col,mask*(1.-smoothstep(.388,.416,p)));
   #endif
@@ -97,7 +119,7 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
    base.setSize(w,h);frame.setSize(w,h);u.resolution.value.set(w,h);
   }
  }
- return {warmup:[
+ return {contact:u.contact.value,warmup:[
   ()=>renderer.compileAsync(rear,cam),
   ()=>renderer.compileAsync(front,cam),
   ()=>renderer.compileAsync(scene,main),

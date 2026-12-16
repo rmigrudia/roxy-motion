@@ -11,7 +11,7 @@ serve(process.env.ROXY_ROOT||path.resolve(__dirname,'../..'),async url=>{
   await page.goto(url+'?sea&motionTest');
   await page.waitForSelector('canvas[data-ready=yes]');
   await page.waitForTimeout(900);
-  const stops=[.64,1.18,1.81,2.34,3.08,3.64,4.83,5.24,6.32,7.84];
+  const stops=[.64,.766,1.18,1.32,1.81,2.34,2.38,3.08,3.64,3.91,4.06,4.32,4.83,5.08,5.24,6.32,7.53,7.84];
   let last=0;
   await page.mouse.move(440,267);
   for(const target of [...stops,...stops.slice(0,-1).reverse(),0]){

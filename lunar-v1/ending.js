@@ -1,4 +1,4 @@
-import {live,response} from '../response.js';
+import {live,response,transitions} from '../response.js';
 import * as T from '../vendor/three.js';
 import {reflectedCenter} from './mirror.js';
 import {galleryStep} from './movie.js';
@@ -107,7 +107,7 @@ export function ending(renderer,source,sourceCam){
   }
   for(const {bird,sign,geo,mat} of pair){
    mat.uniforms.unity.value=S(q,.75,.905);
-   const opacity=(sign>0?S(q,0,.035):S(q,.018,.128)*(.42+.58*S(q,.16,.3)))*(1-S(q,.9,.934));
+   const opacity=(sign>0?S(q,0,.035):S(q,.018,.128)*(transitions ? .64+.36*S(q,.12,.28) : .42+.58*S(q,.16,.3)))*(1-S(q,.9,.934));
    bird.visible=opacity>.001;
    bird.traverse(o=>{if(o.material){if(o.isMesh)o.material.uniforms.opacity.value=opacity;else o.material.opacity=.32*opacity}});
    const orient=(s,v,qu)=>{
@@ -125,11 +125,16 @@ export function ending(renderer,source,sourceCam){
     bird.quaternion.x*=1-2*flip;bird.quaternion.z*=1-2*flip;bird.quaternion.normalize();
     bird.scale.y*=1-2*flip;
    }
-   mat.uniforms.power.value=S(q,sign<0?.14:.16,.255)*(1-S(q,.32,.39)+S(q,.39,.45))*(1-S(q,.955,1.065));
+   const trailStart=transitions?(sign<0?.065:.09):(sign<0?.14:.16);
+   const ink=transitions?1-.58*S(q,.325,.39)+.58*S(q,.39,.45):1-S(q,.32,.39)+S(q,.39,.45);
+   mat.uniforms.power.value=S(q,trailStart,.255)*ink*(1-S(q,.955,1.065));
    if(mat.uniforms.power.value>0){
     const pos=geo.attributes.position,prev=new V(),v=new V(),qu=new T.Quaternion();
     for(let i=0;i<=110;i++){
-     const s=q<.39?Math.max(Math.min(q,sign<0?.14:.16),q-i*.0012):T.MathUtils.lerp(Math.min(.9,q),.39,i/110);
+     // Let the incoming ribbon run off the end as the heart begins, without a blank frame.
+     const head=Math.min(.9,q);
+     const s=transitions?T.MathUtils.lerp(head,Math.max(Math.min(q,trailStart),T.MathUtils.lerp(q-.132,.39,S(q,.39,.53))),i/110)
+       :q<.39?Math.max(Math.min(q,trailStart),q-i*.0012):T.MathUtils.lerp(head,.39,i/110);
      at(s,sign,v);
      const d=i?v.clone().sub(prev):at(s-.002,sign,new V()).sub(v);
      const off=new V(-d.y,d.x,0).normalize().multiplyScalar(.165);
@@ -140,7 +145,7 @@ export function ending(renderer,source,sourceCam){
    }
   }
   flash.position.y=tip.y;
-  flash.material.uniforms.power.value=.14*beat+1.04*Math.exp(-Math.pow((q-.918)/.016,2));
+  flash.material.uniforms.power.value=(transitions ? .23 : .14)*beat+1.04*Math.exp(-Math.pow((q-.918)/.016,2));
   sparks.material.opacity=S(q,.898,.924)*(1-S(q,1.02,1.118));
   if(live){
    const draw=S(q,.56,.825)*(1-S(q,.87,.916));

@@ -1,5 +1,5 @@
 import {grade} from '../lumen.js';
-import {live,response} from '../response.js';
+import {live,response,transitions,bridge} from '../response.js';
 import * as T from '../vendor/three.js';
 const S=T.MathUtils.smoothstep,L=T.MathUtils.lerp,V=T.Vector3;
 import {galleryStart as first,galleryStep as step,galleryEnd as last,storyEnd as exit,galleryCount} from './movie.js';
@@ -65,11 +65,17 @@ export function spiral(parent,camera){
  const rails=[0,1].map(k=>{
   const geo=new T.PlaneGeometry(1,1,1,count);
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,
-   uniforms:{tint:{value:new T.Color(k?0xff519c:0x53cfff)},time:{value:0},fade:{value:0}},
+   uniforms:{wave:{value:new T.Vector2()},tint:{value:new T.Color(k?0xff519c:0x53cfff)},time:{value:0},fade:{value:0}},
    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float fade,time;void main(){
+   fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float fade,time;uniform vec2 wave;void main(){
     float x=v.x-.5,core=exp(-x*x*1030.),pulse=pow(max(0.,cos(v.y*53.+time*1.4)),26.);
-    gl_FragColor=vec4(tint+core*.28,fade*(core*.93+exp(-x*x*23.)*.24)*( .54+.93*pulse));}`}));
+    vec3 glow=tint+core*.28;
+    ${bridge`
+    float front=exp(-abs(1.-v.y-wave.x)*15.)*wave.y;
+    glow+=vec3(1.,.74,.46)*front*(.53+.69*core);
+    pulse+=front*.74;
+    `}
+    gl_FragColor=vec4(glow,fade*(core*.93+exp(-x*x*23.)*.24)*( .54+.93*pulse));}`}));
   mesh.frustumCulled=false;mesh.renderOrder=1002.8;root.add(mesh);return mesh;
  });
  let hit=-1,down,heart,heartFit,lastLabel;
@@ -91,9 +97,12 @@ export function spiral(parent,camera){
  return {update(local,fall,fade,dt,now,q,motion){
  const progress=q+3.93,seg=T.MathUtils.clamp((progress-first)/step,0,galleryCount-1);
  const enter=S(progress,first-.19,first),pull=S(progress,last,last+.45),join=S(progress,last+.22,last+.6);
+ const release=S(progress,4.91,first+.06);
+ const gather=S(progress,last+.48,last+.8);
+ const railFade=(transitions?S(progress,4.91,5.12):enter)*(1-S(progress,last+.63,last+.8));
  const appear=enter*(1-S(progress,last+.63,last+.8));
  label.style.opacity=appear*(1-S(progress,last,last+.13));
- root.visible=appear>.001;
+ root.visible=railFade>.001;
  if(!root.visible){if(hit!==-1)canvas.style.cursor='';hit=-1;return}
  const active=Math.round(seg),t=now*.001,aspect=camera.aspect,fit=Math.min(1,aspect*1.24);
  if(lastLabel!==active){lastLabel=active;label.textContent=String(active+1).padStart(2,'0')+'　/　10　　 '+names[active];}
@@ -110,6 +119,12 @@ export function spiral(parent,camera){
    if(card?i<5:k===0)dest.x*=-1;
    v.lerp(dest,join);
   }
+  if(transitions&&!card){
+   // Propagate from the gem along the helix. Reverse the front after the heart re-forms.
+   const dist=i/9;
+   const spread=S(release*1.38-dist,0,.38)*(1-S(gather*1.31+dist,1,1.31));
+   v.set(v.x*spread,L(fall,v.y,spread),L(-12,v.z,spread));
+  }
  }
  rails.forEach((m,k)=>{
   const buf=m.geometry.attributes.position;
@@ -121,7 +136,9 @@ export function spiral(parent,camera){
    buf.setXYZ(2*n,v.x-d.x,v.y-d.y,v.z);
    buf.setXYZ(2*n+1,v.x+d.x,v.y+d.y,v.z);prev.copy(v);
   }
-  buf.needsUpdate=true;m.material.uniforms.time.value=t;m.material.uniforms.fade.value=appear*(.68+.32*join);
+  buf.needsUpdate=true;m.material.uniforms.time.value=t;m.material.uniforms.fade.value=railFade*(.68+.32*join);
+  const front=gather>0?1-gather*1.31:release*1.38-.25;
+  m.material.uniforms.wave.value.set(front,transitions?1:0);
  });
  for(const c of cards){
   const {group,face,frame,i}=c,a=(i-shift)*1.06;

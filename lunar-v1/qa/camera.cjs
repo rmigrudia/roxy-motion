@@ -1,9 +1,9 @@
 const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path');
-const out=path.resolve(__dirname,'../proof/v8');
+const out=path.resolve(__dirname,'../proof/v9');
 fs.mkdirSync(out,{recursive:true});
-const times=[0,3.6,5.3,7.2,9,11.7,12.9,14.2,17.8,19.7,21.8,25.6,26.3,28,30,32,33.6,34.5,36,37.2,39,42,45.8,47.8,49.4,51.3,52.6,56,57.4,58,59.4,61.4,68,75.5,78,85];
+const times=[8.9,9.35,9.65,10,10.4,10.8,13.5,13.9,14.2,14.6,15,17.8,24.4,25,25.6,26,26.5,27.2,39,40.5,41.2,41.8,42.5,43.4,44.4,45.5,49.8,51.3,52.7,54,54.8,55.6,75,77.5,78.8,80];
 serve(path.resolve(__dirname,'../..'),async url=>{
  const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
  const errors=[];
@@ -14,7 +14,7 @@ serve(path.resolve(__dirname,'../..'),async url=>{
    await p.addInitScript(()=>{let n=55;Math.random=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)});
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
    p.on('pageerror',e=>errors.push(e.message));
-   await p.goto(url+'?sea&render=1'+(classic?'&v7':''));
+   await p.goto(url+'?sea&render=1'+(classic?'&v8':''));
    await p.waitForSelector('canvas[data-ready=yes]',{timeout:15000});
    await p.waitForLoadState('networkidle');
    const {img,frames}=await p.evaluate(times=>{

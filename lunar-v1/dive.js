@@ -1,5 +1,5 @@
 import {grade} from '../lumen.js';
-import {live,response,light} from '../response.js';
+import {live,response,light,bridge,transitions} from '../response.js';
 import * as T from '../vendor/three.js';
 import {whale} from './whale.js';
 import {createPaperFlight} from './chase.js';
@@ -16,7 +16,7 @@ export async function dive(renderer,images,skyMap){
  const reflectFlight=waterMirror(out,plane);
 
  const water=new T.WebGLRenderTarget(1,1),air=new T.WebGLRenderTarget(1,1);
- const u={shadeCenter:{value:new T.Vector3()},surge:{value:0},whalePos:{value:new T.Vector3()},time:{value:0},fade:{value:1},p:{value:0},aspect:{value:1},sun:{value:images[1]},under:{value:water.texture},above:{value:air.texture}};
+ const u={flightAnchor:{value:new T.Vector3()},shadeCenter:{value:new T.Vector3()},surge:{value:0},whalePos:{value:new T.Vector3()},time:{value:0},fade:{value:1},p:{value:0},aspect:{value:1},sun:{value:images[1]},under:{value:water.texture},above:{value:air.texture}};
  function quad(s,frag){
  const m=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:vert,fragmentShader:frag,depthWrite:false,depthTest:false,transparent:s===out}));
  m.frustumCulled=false;m.renderOrder=-20;s.add(m)}
@@ -62,7 +62,7 @@ export async function dive(renderer,images,skyMap){
  c+=vec3(1.,.92,.64)*exp(-d*8.)*(.27+up*.72);
  gl_FragColor=vec4(c,1.);}`);
  quad(out,common+grade+`uniform sampler2D under,above;
- uniform float surge;
+ uniform float surge;${bridge`uniform vec3 flightAnchor;`}
  void main(){
  // Outside the surface transition there's no water mask or droplet layer.
  if(p>1.10&&p<2.24){
@@ -77,6 +77,13 @@ export async function dive(renderer,images,skyMap){
  ${response`
  float mound=exp(-pow(abs(v.x-.5)*aspect*4.3,2.))*sin(3.14159*b);
  edge-=.12*mound;
+ `}
+ ${bridge`
+ // Thin the foam around the nose as it crosses the surface.
+ if(p>.868 && p<1.02){
+  vec2 wing=(v-.5-flightAnchor.xy*.5)*vec2(aspect,1.);
+  edge+=.113*exp(-dot(wing,wing)*34.)*sin(3.14159*b);
+ }
  `}
  float crossing=smoothstep(.0,.12,b)*(1.-smoothstep(.89,1.,b));
  float crest=exp(-abs(edge)*21.)*crossing;
@@ -129,10 +136,38 @@ export async function dive(renderer,images,skyMap){
  c+=vec3(.94,.89,.72)*drop*exp(-abs(l-.069)*122.)*max(0.,-dr.y*4.);
  `}
  float portal=1.-smoothstep(-.15,.13,p);
+ ${bridge`
+ float reveal=smoothstep(-.18,0.,p);
+ if(p<0.){
+  vec2 lens=(v-.5)*vec2(aspect,1.);
+  float radius=length(lens);
+  float open=smoothstep(-.16,.17,reveal*(.45+.5*length(vec2(aspect,1.)))-radius-.16);
+  // Keep the outer walls in frame until the centre is already underwater.
+  reveal=mix(reveal,open,3.35*reveal*(1.-reveal));
+  c+=vec3(.04,.34,.51)*exp(-radius*5.)*(1.-reveal);
+ }
+ if(p>.868 && p<1.10){
+  float launch=smoothstep(.868,.99,p);
+  float strength=smoothstep(.868,.96,p)*(1.-smoothstep(.984,1.10,p));
+  vec2 target=mix(vec2(.5,.54),.5+.5*flightAnchor.xy,launch);
+  vec2 rel=(v-target)*vec2(aspect,1.);
+  float r=length(rel);
+  float glint=exp(-abs(r-.19*(1.-launch)-.043)*69.);
+  c+=strength*glint*vec3(.18,.082,.022)*(.5+.5*sin(rel.x*34.+wave*3.));
+  float plume=exp(-r*8.)*(1.-smoothstep(.51,.96,c.g));
+  vec2 mist=(rel+vec2(.0,launch*.28))*vec2(41.,32.);
+  vec2 jitter=fract(mist)-.5;
+  float pearl=step(.78,h(floor(mist)))*exp(-dot(jitter,jitter)*113.);
+  vec3 tint=mix(vec3(1.,.78,.38),vec3(1.,.31,.58),launch);
+  c+=strength*tint*(.35*plume+1.15*pearl*exp(-r*4.));
+  c*=1.-.074*strength*smoothstep(.19,.75,r);
+ }
+ `}
+
  float light=portal*.16+crossing*(.07+.055*surge);
  c+=vec3(1.,.87,.68)*light*(1.-clamp(c,0.,1.));
  float warmth=-.62+1.27*smoothstep(.7,1.1,p)-.96*smoothstep(1.45,1.86,p)+.54*smoothstep(2.25,2.8,p);
- gl_FragColor=vec4(finishLight(c,warmth),smoothstep(-.18,0.,p));}`);
+ gl_FragColor=vec4(finishLight(c,warmth),${transitions?'reveal':'smoothstep(-.18,0.,p)'});}`);
  const {g,swim}=whale(u);sea.add(g);
  const cards=[[-4,1,0,4.5],[4,-1.5,-3,5],[-3,-2.4,-6,3],[3,2,-9,3.6],[-3,.1,-13,4.8],[4,-1,-17,4]].map(([x,y,z,w],i)=>{
  const m=new T.Mesh(new T.PlaneGeometry(w,w*.6),new T.ShaderMaterial({transparent:true,side:T.DoubleSide,uniforms:{art:{value:images[i%3]},time:u.time,alpha:{value:1}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 v;uniform sampler2D art;uniform float alpha,time;
@@ -213,6 +248,10 @@ export async function dive(renderer,images,skyMap){
  // Keep advancing the rig through emergence. Even the tallest wave cannot
  // expose the sky until -1.44 + 1 + .16*1.68 + .085 + 1.82*b > -.04.
  if(S(p,.868,1.02)>.024)renderer.render(sky,cam);
+ if(transitions&&p<1.10){
+  cam.updateMatrixWorld();
+  u.flightAnchor.value.copy(plane.plane.position).project(cam);
+ }
  }
  reflectFlight(q,t,cam);
  renderer.setRenderTarget(null);renderer.autoClear=p>=0;if(q<.51)renderer.render(out,cam);renderer.autoClear=true;

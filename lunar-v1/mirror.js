@@ -1,3 +1,4 @@
+import {bridge,transitions} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // Both the image in the water and the emerging aircraft use this anchor.
@@ -35,7 +36,14 @@ export function waterMirror(scene,flight){
     float a=opacity*mix(glints,.86,handoff);
     #ifdef TRAIL
      float x=2.*st.x-1.+.22*chop;
-     gl_FragColor=vec4(vec3(1.,.115,.43),a*exp(-x*x*5.)*st.y*(1.-handoff)*1.35);
+     vec3 hue=vec3(1.,.115,.43);
+     float strength=1.-handoff;
+     ${bridge`
+     x-=.22*chop*handoff;
+     hue=mix(hue,vec3(.13,.65,1.),smoothstep(.06,.87,handoff));
+     strength+=handoff*smoothstep(.35,.95,st.y)*(.45+.62*exp(-x*x*80.));
+     `}
+     gl_FragColor=vec4(hue,a*exp(-x*x*5.)*st.y*strength*1.35);
     #else
      gl_FragColor=vec4(mix(vec3(1.,.67,.72),vec3(.53,.78,1.),handoff),a);
     #endif
@@ -47,7 +55,7 @@ export function waterMirror(scene,flight){
  });
  const center=new T.Vector3(),s=T.MathUtils.smoothstep;
  return (q,time,cam)=>{
-  const opacity=.5*s(q,-.6,-.32)*(1-s(q,.018,.128));
+  const opacity=(.5+(transitions ? .19*s(q,-.24,.0):0))*s(q,-.6,-.32)*(1-s(q,.018,.128));
   for(const {source,mesh} of copies){
    mesh.visible=opacity>.001;
    if(mesh.visible){mesh.matrix.copy(source.matrixWorld);mesh.matrixWorldNeedsUpdate=true}

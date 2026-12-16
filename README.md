@@ -1,8 +1,16 @@
-# 星核月冕 · V8 光影与材质
+# 星核月冕 · V9 转场与节奏
+
+双击 lunar-v1/Preview.cmd，或访问 /lunar-v1/?sea&v9。上一版入口为 /lunar-v1/?sea&v8。新版转场由故事位置、星蝶和纸飞机的投影位置驱动，继续使用 V8 运镜、灯光、采样与声音时间轴。开启减少动态效果时保留旧版叠化。
+
+在 lunar-v1 下运行 node qa/camera.cjs 生成 [36 个转场对照画面](lunar-v1/qa/v9.html)，node qa/transitions.cjs 生成 proof/v9/V8-V9.mp4。短片使用两个独立的浏览器画布，以同一导出时钟渲染六个片段，不含声音。对照资料不进入发布包。
+
+node qa/visual.cjs v8 检查上一版 58 帧，node qa/visual.cjs 检查新版 86 帧并写入运行文件清单。py -3 qa/package.py 打包。node qa/reverse.cjs 检查 36 个正反向停靠点，node qa/run.cjs 检查播放、音效和兼容性。两种检查均支持用 ROXY_ROOT 指向解压后的发布目录。
+
+## 星核月冕 · V8 光影与材质
 
 双击 lunar-v1/Preview.cmd。完整体验为 /lunar-v1/?sea&v8，上一版为 /lunar-v1/?sea&v7。页面加载时按入口选择光照代码。V8 保留 V6 镜头、V7 环境运动和原画质策略，不额外添加全屏渲染步骤。
 
-在 lunar-v1 下执行 node qa/camera.cjs 生成 [同帧对照页](lunar-v1/qa/v8.html) 使用的横竖屏图像。拖动画面分界线，或单独打开原尺寸截图。测试图和对照页不进发布包。
+历史 [同帧对照页](lunar-v1/qa/v8.html)。拖动画面分界线，或单独打开原尺寸截图。测试图和对照页不进发布包。
 执行 node qa/visual.cjs v7 验证上一版，node qa/visual.cjs 验证当前版并更新打包清单。node qa/reverse.cjs 检查滚轮，node qa/run.cjs 检查播放、声音和兼容性。
 
 在 Chrome 158 和 Intel UHD 上各取 29 个时刻。按 Pillow L 模式统计每帧灰度达到 250 的像素比例后取均值，1920×1080 从 0.053% 降至 0.008%，390×844 从 0.183% 降至 0.027%。该指标仅描述接近白色的区域面积。

@@ -1,15 +1,17 @@
 const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const v8=process.argv[2]==='v8';
 const v7=process.argv[2]==='v7';
 const v6=process.argv[2]==='v6';
 const classic=process.argv[2]==='classic';
 const baseline=process.argv[2]==='baseline';
 const root=process.argv[3]?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
-const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v8/baseline':v6?'v6/current':v7?'v7/current':'v8/current');
-const reference=path.join(__dirname,classic?'reference.json':v6?'reference-v6.json':v7?'reference-v7.json':'reference-v8.json');
+const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v9/baseline':v6?'v6/current':v7?'v7/current':v8?'v8/current':'v9/current');
+const reference=path.join(__dirname,classic?'reference.json':v6?'reference-v6.json':v7?'reference-v7.json':v8?'reference-v8.json':'reference-v9.json');
 if(baseline&&fs.existsSync(reference))throw Error('Baseline already exists');
-const times=[0,3,8,9,10,12,14,18,23,25,26,27,29,33,34,36,39,43,45,48,51,53,56,60,68,74,79,83,85];
+const legacyTimes=[0,3,8,9,10,12,14,18,23,25,26,27,29,33,34,36,39,43,45,48,51,53,56,60,68,74,79,83,85];
+const times=(classic||v6||v7||v8)?legacyTimes:[...new Set([...legacyTimes,9.65,10.4,13.9,14.2,25.6,26.3,41.2,42.5,44.4,46,52.7,54.8,55.6,78.8])].sort((a,b)=>a-b);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 async function capture(url){
  const b=await chromium.launch({executablePath:chrome,args:['--enable-unsafe-swiftshader']});
@@ -26,7 +28,7 @@ async function capture(url){
    let name=new URL(r.url()).pathname.slice(1);
    files.add(name.endsWith('/')?name+'index.html':name);
   });
-  await page.goto(url+'?sea&render=1'+(classic?'&classic':v6?'&v6':v7?'&v7':''));
+  await page.goto(url+'?sea&render=1'+(classic?'&classic':v6?'&v6':v7?'&v7':v8?'&v8':''));
   await page.waitForSelector('canvas[data-ready=yes]');
   await page.waitForLoadState('networkidle');
   info.renderer=await page.evaluate(()=>{

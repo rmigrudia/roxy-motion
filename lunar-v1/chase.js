@@ -1,4 +1,4 @@
-import {live,response,light} from '../response.js';
+import {live,response,light,transitions} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // The aircraft, chase camera and afterglow sample the same world path.
@@ -150,7 +150,7 @@ export function createPaperFlight(scene,camera,canvas){
   camera.updateMatrixWorld();
   uniforms.seaBounce.value=S(t,1.16,1.64);
   uniforms.skyLight.value=1-S(t,.96,1.45);
-  uniforms.opacity.value=S(p,.411,.444)*(1-S(exit,0,.035));fade.value=S(p,.411,.444)*(1-S(exit,0,.145));
+  uniforms.opacity.value=(transitions?S(p,.403,.433):S(p,.411,.444))*(1-S(exit,0,.035));fade.value=S(p,.411,.444)*(1-S(exit,0,.145));
   clock.value=now*.001;edgeMaterial.opacity=uniforms.opacity.value*.48;
   const contact=S(t,1.925,2.01)*(1-S(t,2.18,2.35));
   spray.material.color.setRGB(.6+contact*.4,.88-contact*.4,1.);
