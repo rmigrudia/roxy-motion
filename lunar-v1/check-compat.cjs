@@ -20,6 +20,17 @@ const assert=require('node:assert/strict');
  await p.emulateMedia({reducedMotion:'reduce'});
  await p.goto(url+'&mobile');await ready();
  const touch=await p.context().newCDPSession(p);
+ // Simulate a browser that exposes only half the layout viewport.
+ for(const scale of [1.96,1]){
+  await touch.send('Emulation.setPageScaleFactor',{pageScaleFactor:scale});
+  await p.waitForFunction(scale=>{
+   const v=visualViewport;
+   const rect=s=>document.querySelector(s).getBoundingClientRect();
+   const c=rect('canvas');
+   return Math.abs(v.scale-scale)<.01 && Math.abs(c.width-v.width)<1 && Math.abs(c.height-v.height)<1 &&
+    rect('#sound').right<=v.width+v.offsetLeft && rect('#play').bottom<=v.height+v.offsetTop;
+  },scale,{timeout:5000});
+ }
  for(const [type,y] of [['touchStart',580],['touchMove',350],['touchEnd',0]]){
   await touch.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:180,y}]:[]});
  }
