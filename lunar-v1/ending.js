@@ -76,7 +76,7 @@ export function ending(renderer,source,sourceCam){
   ripple.position.set(base.x-Math.min(1,aspect*.94)*.31,-.65,-9);
   ripple.material.uniforms.p.value=S(q,.176,.35);
   rot.copy(sourceCam.quaternion).invert().multiply(source.quaternion);
-  const wide=Math.min(1,aspect*.94),fit=Math.min(1,aspect*1.22);
+  const wide=Math.min(1,aspect*.94),fit=Math.min(1,aspect*(1.08+.14*S(aspect,.46,.82)));
   // Draw each half from the shared lower crossing to the meeting of the beaks.
   if(arcFit!==fit){arcFit=fit;arc=new T.CatmullRomCurve3([[0,-3.08],[1.38,-1.89],[2.84,-.35],[3.16,1.34],[2.53,2.47],[1.33,2.73],[.55,1.91],[.29,1.51],[0,1.32]].map(([x,y])=>new V(x*fit,y*(.62+.38*fit),-10)));}
   const tip=arc.getPoint(1);

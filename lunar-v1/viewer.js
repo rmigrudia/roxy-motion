@@ -110,6 +110,14 @@ play.hidden=!ocean;
 const music=ocean&&!recording?createSound():null;
 const clock=createPlayback({ocean,recording,motion,music,play,getView:()=>view,preset});
 const {pauseMovie,toggleMovie}=clock;
+const tools=document.querySelector('#tools');
+function showTools(open){
+ document.body.classList.toggle('tools-open',open);
+ tools.setAttribute('aria-expanded',String(open));
+}
+tools.onclick=()=>showTools(!document.body.classList.contains('tools-open'));
+canvas.addEventListener('pointerdown',()=>showTools(false));
+play.addEventListener('click',()=>showTools(false));
 const touch=new Map();const gap=()=>{const [a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 function zoom(k){target[5]=T.MathUtils.clamp(target[5]*k,.64,5.8);view=-1;sync()}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);touch.set(e.pointerId,e)};

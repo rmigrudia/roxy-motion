@@ -80,7 +80,7 @@ export function flight(scene){
   const lag=path.getPoint(Math.max(0,p-.095-.026*motion.drift*(1-turn)));
   const back=T.MathUtils.lerp(10.8,1.32,smooth(p,.19,.99));
   const extra=Math.max(0,1/cam.aspect-1);
-  eye.set(lag.x,lag.y,lag.z+back+extra*3.1*(1-smooth(p,.42,1)));
+  eye.set(lag.x,lag.y,lag.z+back+extra*(3.1+2.4*(1-smooth(cam.aspect,.48,1)))*(1-smooth(p,.42,1)));
   if(still){eye.x*=.48;eye.y*=.48}
   aim.copy(q).addScaledVector(v,(.34+.16*motion.drift)*(1-turn)+.035);
   motion.direction?.butterfly(eye,aim,p,cam.aspect);

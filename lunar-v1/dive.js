@@ -214,16 +214,14 @@ export async function dive(renderer,images,skyMap){
  cam.fov=55+Math.max(0,1-aspect)*39+motion.rush*(4+6*S(p,.62,.87));cam.updateProjectionMatrix();
  cam.position.set(0,rise*11,16-24*go);
  cam.rotation.set(rise*1.41,0,still?0:.055*Math.sin(p*8));
- for(const {m,x,y,z} of cards){
- // Even at zero opacity these cards write depth and occlude bubbles.
- m.position.set(x*wide,y+.12*Math.sin(t+z),z);m.rotation.set(.06,-.32*Math.sign(x),.15*Math.sin(z+t*.21+2));
- m.material.uniforms.alpha.value=.91*S(cam.position.z-z,1,6)*(1-S(p,.26,.39));}
+ // Fit the approaching prints to the horizontal field before they pass the lens.
+ const portrait=1-S(aspect,.46,1);
  const turn=S(p,.35,.77);
  const distance=11.6+7.4*turn;
  const elevation=rise*1.41+.115-.22*turn;
  g.position.set(-16+16.5*S(p,.05,.43)-turn,cam.position.y+distance*Math.sin(elevation),cam.position.z-distance*Math.cos(elevation));
  g.rotation.set(.11,.2+turn*1.32,.12+turn*.91,'YXZ');
- g.scale.setScalar((.31+.69*wide)*(1-.48*S(p,.57,.88)));u.fade.value=S(p,.07,.22)*(1-S(p,.76,.88));g.visible=p>.07&&p<.99;for(const part of g.children)if(part.isMesh)part.visible=u.fade.value>.001;
+ g.scale.setScalar((.31+.69*wide)*(1-.15*portrait*(1-S(p,.45,.7)))*(1-.48*S(p,.57,.88)));u.fade.value=S(p,.07,.22)*(1-S(p,.76,.88));g.visible=p>.07&&p<.99;for(const part of g.children)if(part.isMesh)part.visible=u.fade.value>.001;
  u.whalePos.value.copy(g.position);
  if(g.visible&&u.fade.value>.001)swim(t+p*6);
  // Pick up the whale as it crosses the shaft of light, then lead its ascent.
@@ -232,8 +230,25 @@ export async function dive(renderer,images,skyMap){
  cam.rotateY(-.042*follow*g.position.x);
  cam.rotateX(follow*(.048+.065*motion.drift));
  motion.direction?.whale(cam,g.position,p,aspect);
+ // The tail extends further left than the whale rig origin.
+ if(portrait)cam.rotateY(.067*portrait*S(p,.09,.22)*(1-S(p,.37,.56)));
  motion.frame(cam,1-.52*rise);
  cam.updateMatrixWorld();
+ for(const {m,x,y,z} of cards){
+ m.position.set(x*wide,y+.12*Math.sin(t+z),z);
+ if(portrait&&p<.39){
+ m.position.applyMatrix4(cam.matrixWorldInverse);
+ const halfWidth=Math.max(0,-m.position.z)*aspect*Math.tan(cam.fov*Math.PI/360);
+ const room=.86*halfWidth/(Math.abs(m.position.x)+.64*m.geometry.parameters.width);
+ const fit=1-portrait*(1-Math.min(1,room));
+ m.scale.setScalar(fit);
+ m.position.x*=fit;
+ m.position.applyMatrix4(cam.matrixWorld);
+ }else m.scale.setScalar(1);
+ // Even at zero opacity these cards write depth and occlude bubbles.
+ m.rotation.set(.06,-.32*Math.sign(x),.15*Math.sin(z+t*.21+2));
+ m.material.uniforms.alpha.value=.91*S(cam.position.z-z,1,6)*(1-S(p,.26,.39));}
+
  const center=u.shadeCenter.value.copy(g.position).project(cam);
  center.set(.5+.5*center.x,.5+.5*center.y,Math.abs(center.z)<1?1:0);
  renderer.render(sea,cam);
