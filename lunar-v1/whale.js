@@ -1,4 +1,4 @@
-import {live,response} from '../response.js';
+import {live,response,light} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // Longitudinal sections in metres: station, elevation, radius, beam.
@@ -30,6 +30,19 @@ export function whale(uniforms){
  float caustics=exp(-abs(curl)*9.)+.29*exp(-abs(curl)*2.7);
  float shaft=.5+.5*cos(water.x*.96+water.y*.52+time*.36);
  c+=vec3(.38,.86,.94)*(.06+.52*shaft)*caustics*max(0.,N.y);
+ ${light`
+ // Surface light is projected in world space, independent of the tracking camera.
+ vec3 key=normalize(vec3(-.31,.89,-.34));
+ float lit=smoothstep(-.26,.87,dot(N,key));
+ float glancing=pow(1.-clamp(dot(N,V),0.,1.),3.);
+ float specular=pow(max(0.,dot(reflect(-key,N),V)),30.);
+ float web=exp(-abs(curl+.36*sin(water.x*4.1+water.y*1.9-time*.83))*15.);
+ c*=mix(vec3(.84,.83,.98),vec3(.97,1.06,1.07),lit);
+ c+=vec3(.37,.87,1.)*(web*.25+caustics*.13)*lit*shaft;
+ c+=vec3(.61,.88,1.)*(.44*specular+.18*glancing)*lit*(.42+.58*shaft);
+ c+=vec3(.018,.032,.065)*(1.-lit)*(.42+.58*belly);
+ c+=vec3(.094,.041,.009)*band*(1.-lit);
+ `}
  c*=.96+.08*fleck;
  float jaw=q.y+.27-.13*(q.x-4.)-.042*(q.x-4.)*(q.x-4.);
  float lip=smoothstep(3.8,4.6,q.x);

@@ -1,10 +1,19 @@
-# 星核月冕 · V7 环境反馈
+# 星核月冕 · V8 光影与材质
+
+双击 lunar-v1/Preview.cmd。完整体验为 /lunar-v1/?sea&v8，上一版为 /lunar-v1/?sea&v7。页面加载时按入口选择光照代码。V8 保留 V6 镜头、V7 环境运动和原画质策略，不额外添加全屏渲染步骤。
+
+在 lunar-v1 下执行 node qa/camera.cjs 生成 [同帧对照页](lunar-v1/qa/v8.html) 使用的横竖屏图像。拖动画面分界线，或单独打开原尺寸截图。测试图和对照页不进发布包。
+执行 node qa/visual.cjs v7 验证上一版，node qa/visual.cjs 验证当前版并更新打包清单。node qa/reverse.cjs 检查滚轮，node qa/run.cjs 检查播放、声音和兼容性。
+
+在 Chrome 158 和 Intel UHD 上各取 29 个时刻。按 Pillow L 模式统计每帧灰度达到 250 的像素比例后取均值，1920×1080 从 0.053% 降至 0.008%，390×844 从 0.183% 降至 0.027%。该指标仅描述接近白色的区域面积。
+
+## 星核月冕 · V7 环境反馈
 
 双击 lunar-v1/Preview.cmd。完整体验为 /lunar-v1/?sea&v7，V6 为 /lunar-v1/?sea&v6，经典模式为 /lunar-v1/?sea&classic。打开页面时检测减少动态效果设置，启用时沿用原低动态方案。
 
 response.js 负责按入口选用效果。星尘跟随星蝶位置，隧道玻璃按镜头距离亮起，鲸鱼尾流使用尾鳍摆动相位，飞机的翼尖气流和云洞使用同一条飞行路线。相册反光取自十张照片预先采样的代表色。运动沿用 V6 镜头、时间轴、环境时钟和声音。
 
-在 lunar-v1 下运行 node qa/camera.cjs 可生成 [横竖屏对比](lunar-v1/qa/v7.html)。node qa/visual.cjs、node qa/visual.cjs v6、node qa/visual.cjs classic 分别检查各版按时间顺序渲染的 58 帧。node qa/reverse.cjs 检查真实滚轮正反向的 20 个停靠点。导出接口按正向时间设计，任意逆序取帧会受先前状态影响。
+历史 [横竖屏对比](lunar-v1/qa/v7.html)。node qa/visual.cjs、node qa/visual.cjs v6、node qa/visual.cjs classic 分别检查各版按时间顺序渲染的 58 帧。node qa/reverse.cjs 检查真实滚轮正反向的 20 个停靠点。导出接口按正向时间设计，任意逆序取帧会受先前状态影响。
 
 ## V6 运镜
 

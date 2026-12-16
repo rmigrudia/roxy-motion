@@ -1,5 +1,5 @@
 import {grade} from '../lumen.js';
-import {live,response} from '../response.js';
+import {live,response,light} from '../response.js';
 import * as T from '../vendor/three.js';
 import {whale} from './whale.js';
 import {createPaperFlight} from './chase.js';
@@ -53,6 +53,12 @@ export async function dive(renderer,images,skyMap){
  vec2 uv=.5+q*vec2(.58,.89)+vec2(n-.7,m-.7)*.087;
  vec3 cloud=texture2D(sun,clamp(uv,.01,.99)).rgb;
  c=mix(c,cloud+vec3(.31,.19,.07)*n,up*(1.-smoothstep(aperture-.1,aperture+.05,d+.095*(n-.7))));
+ ${light`
+ float surfaceLight=smoothstep(.48,.89,p);
+ float sunpath=exp(-d*3.8)*surfaceLight;
+ c+=vec3(.98,.67,.34)*sunpath*(.12+.27*shaft)*(1.-smoothstep(.35,.87,c.g));
+ c*=mix(vec3(.91,.98,1.025),vec3(1.),surfaceLight);
+ `}
  c+=vec3(1.,.92,.64)*exp(-d*8.)*(.27+up*.72);
  gl_FragColor=vec4(c,1.);}`);
  quad(out,common+grade+`uniform sampler2D under,above;
@@ -116,6 +122,12 @@ export async function dive(renderer,images,skyMap){
   c+=vec3(.64,.86,.95)*exp(-abs(z)*312.)*split*(.19+wave*.34);
  }
  // Carry the corridor exit light into the dive, then the surface glare into air.
+ ${light`
+ // Modulate the existing moving crest, leaving the waterline geometry intact.
+ vec3 scatter=mix(vec3(.12,.56,.78),vec3(1.,.74,.39),smoothstep(-.11,.13,edge));
+ c+=scatter*(1.-smoothstep(.42,.95,c.g))*crossing*exp(-abs(edge)*6.)*(.09+.14*wave);
+ c+=vec3(.94,.89,.72)*drop*exp(-abs(l-.069)*122.)*max(0.,-dr.y*4.);
+ `}
  float portal=1.-smoothstep(-.15,.13,p);
  float light=portal*.16+crossing*(.07+.055*surge);
  c+=vec3(1.,.87,.68)*light*(1.-clamp(c,0.,1.));

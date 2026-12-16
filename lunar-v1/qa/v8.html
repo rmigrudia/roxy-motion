@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星核月冕 · 光影与材质对照</title>
+<style>
+body{margin:5vh auto;padding:0 4vw;max-width:1100px;background:#0a0d1c;color:#fff2e4;font:16px/1.6 system-ui}a,button{color:#ffe1bb}button{background:#232238;border:1px solid #474260;border-radius:2em;padding:8px 15px;margin:3px;cursor:pointer}button:hover{background:#494360}
+body{max-width:1280px;margin:3vh auto}
+header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+h1{font:normal clamp(22px,3vw,36px) Georgia,serif;margin:.3em 0}
+small,output{color:#ddc8aa;letter-spacing:.1em}nav{margin:10px 0}
+button[aria-pressed=true]{background:#ffe1bb;color:#171325}
+figure{position:relative;margin:12px auto;width:min(100%,108vh);aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:#141834}
+figure.phone{width:min(100%,31vh);aspect-ratio:390/844}
+img,#wipe{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#fresh{clip-path:inset(0 0 0 var(--cut))}
+#divide{position:absolute;left:var(--cut);height:100%;border-left:1px solid white}
+#divide:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:100%;background:#101428ce;padding:6px 11px}
+#wipe{opacity:0;cursor:ew-resize}
+label{position:absolute;top:10px;left:10px;border-radius:6px;padding:3px 10px;background:#101428c9;pointer-events:none}
+label+label{left:auto;right:10px}
+#seek{flex:1;accent-color:#ffe1bb;min-width:150px}a{font-size:15px}
+</style>
+<header><div><small>ROXY　 /　 LIGHT STUDY　 08</small><h1>星核月冕 · 光影与材质</h1></div>
+<div><a href="../?sea&v7">体验 V7</a>　<a href="../?sea&v8">体验 V8 ↗</a></div></header>
+<nav></nav>
+<figure style="--cut:50%"><img id="prior" alt="V7"><img id="fresh" alt="V8"><i id="divide"></i>
+<label>V7</label><label>V8</label><input id="wipe" type="range" value="50" aria-label="左右拖动对照"></figure>
+<div class="bar"><output></output><input id="seek" type="range" min="0" max="35" value="9" aria-label="选取时间点">
+<button id="mode">切换竖屏</button><a id="oldPic" target="_blank">放大 V7</a><a id="newPic" target="_blank">放大 V8</a></div>
+<small>左右拖动画面比较光影，用下方时间条查看 36 个时刻。</small>
+<script>
+const times=[0,3.6,5.3,7.2,9,11.7,12.9,14.2,17.8,19.7,21.8,25.6,26.3,28,30,32,33.6,34.5,36,37.2,39,42,45.8,47.8,49.4,51.3,52.6,56,57.4,58,59.4,61.4,68,75.5,78,85];
+let mobile=false;
+
+const figure=document.querySelector('figure');
+wipe.oninput=()=>figure.style.setProperty('--cut',wipe.value+'%');
+function draw(){
+ const i=+seek.value;
+ document.querySelector('output').value=times[i]+' 秒';
+ const suffix=(mobile?390:1280)+'-'+i+'.jpg';
+ prior.src=oldPic.href='../proof/v8/before'+suffix;
+ fresh.src=newPic.href='../proof/v8/after'+suffix;
+ figure.classList.toggle('phone',mobile);
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.value===i));
+}
+for(const [label,i] of Object.entries({月牙:0,星蝶:4,隧道:6,鲸鱼:9,破水:11,穿云:17,掠海:20,心形:26,相册:29,尾声:35})){
+ const b=document.createElement('button');b.value=i;b.textContent=label;b.onclick=()=>{seek.value=i;draw()};document.querySelector('nav').append(b)
+}
+mode.onclick=()=>{mobile=!mobile;mode.textContent=mobile?'切换横屏':'切换竖屏';draw()};seek.oninput=draw;draw();
+</script></html>

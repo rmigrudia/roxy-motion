@@ -1,3 +1,4 @@
+import {light} from './response.js';
 import {grade} from './lumen.js';
 import * as T from './vendor/three.js';
 import {createMemories} from './rift-memory.js';
@@ -69,6 +70,11 @@ export function createPassage(scene,main,renderer,blend=null,art=null){
   col+=vec3(1.,.52,.22)*exp(-abs(edge)*45.)*on;
   float dawn=smoothstep(.362,.399,p);
   col+=vec3(1.,.78,.53)*smoothstep(.362,.397,p)*1.04*exp(-d*(6.-5.8*dawn));
+  ${light`
+  float nearWall=smoothstep(.12,.84,d);
+  col*=1.-nearWall*.115;
+  col+=vec3(.07,.19,.23)*blueExit*exp(-d*4.)*.43;
+  `}
   #ifdef LUNAR
   gl_FragColor=vec4(finishLight(col,.36-blueExit),blend);
   #else

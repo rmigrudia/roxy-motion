@@ -1,4 +1,4 @@
-import {live,response} from '../response.js';
+import {live,response,light} from '../response.js';
 import * as T from '../vendor/three.js';
 
 // The aircraft, chase camera and afterglow sample the same world path.
@@ -16,11 +16,11 @@ export function createPaperFlight(scene,camera,canvas){
  for(const [a,b,c,color] of faces)for(const v of [a,b,c]){positions.push(...v);colors.push(...color);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
- const uniforms={opacity:{value:0},paperTint:{value:new T.Vector3(1,1,1)},skyLight:{value:0}};
+ const uniforms={opacity:{value:0},paperTint:{value:new T.Vector3(1,1,1)},skyLight:{value:0},seaBounce:{value:0}};
  const material=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
   toneMapped:false,side:T.DoubleSide,vertexColors:true,uniforms,
   vertexShader:`varying vec3 shade,n,p;void main(){shade=color;n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 shade,n,p;uniform float opacity,skyLight;uniform vec3 paperTint;void main(){
+  fragmentShader:`varying vec3 shade,n,p;uniform float opacity,skyLight,seaBounce;uniform vec3 paperTint;void main(){
    vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
    float light=max(0.,dot(N,normalize(vec3(-.65,.9,.6))));
    float grain=fract(sin(dot(p.xz,vec2(132.7,319.3)))*43758.54)-.5;
@@ -29,6 +29,19 @@ export function createPaperFlight(scene,camera,canvas){
    float fiber=sin(180.*p.x+6.*p.z+grain*2.)/(1.+fwidth(p.x)*190.);
    paper*=1.-.17*fold+.022*fiber;
    paper+=vec3(.16,.065,.013)*skyLight*(.3+.7*light);
+   ${light`
+   vec3 sunDir=normalize(mat3(viewMatrix)*vec3(-.46,.58,-.67));
+   vec3 upDir=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+   float skySide=.5+.5*dot(N,upDir);
+   float key=smoothstep(-.32,.74,dot(N,sunDir));
+   vec3 reflected=mix(vec3(1.,.45,.43),vec3(.14,.57,1.),seaBounce);
+   vec3 skylight=mix(vec3(.46,.69,1.),vec3(1.,.79,.58),key);
+   float exposed=smoothstep(.1,.54,abs(p.x));
+   paper*=mix(vec3(.74,.81,.96),vec3(1.015,.99,.95),key);
+   paper*=.88+.12*exposed;
+   paper+=.115*mix(reflected,skylight,skySide)*(.42+.58*exposed);
+   paper+=seaBounce*vec3(.013,.043,.087)*(1.-light);
+   `}
    paper+=vec3(.11,.028,.064)*smoothstep(.25,1.,p.z);
    gl_FragColor=vec4(paper*paperTint,opacity);
    #include <colorspace_fragment>
@@ -135,6 +148,7 @@ export function createPaperFlight(scene,camera,canvas){
   camera.rotateZ(T.MathUtils.lerp(still.matches?0:.055*Math.sin((.868+(p-.401)/.41)*8),roll,breach));
   motion.frame(camera,T.MathUtils.lerp(.48,1-.6*skim,breach));
   camera.updateMatrixWorld();
+  uniforms.seaBounce.value=S(t,1.16,1.64);
   uniforms.skyLight.value=1-S(t,.96,1.45);
   uniforms.opacity.value=S(p,.411,.444)*(1-S(exit,0,.035));fade.value=S(p,.411,.444)*(1-S(exit,0,.145));
   clock.value=now*.001;edgeMaterial.opacity=uniforms.opacity.value*.48;

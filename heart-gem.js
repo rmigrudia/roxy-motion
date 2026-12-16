@@ -1,4 +1,4 @@
-import {live,response} from './response.js';
+import {live,response,light} from './response.js';
 import * as T from './vendor/three.js';
 export function createHeartGem(renderer){
  const heart=new T.Shape();heart.moveTo(0,.28);heart.bezierCurveTo(-.35,.85,-1.,.63,-.83,.04);heart.bezierCurveTo(-.72,-.35,-.28,-.62,0,-.86);heart.bezierCurveTo(.28,-.62,.72,-.35,.83,.04);heart.bezierCurveTo(1.,.63,.35,.85,0,.28);
@@ -36,7 +36,19 @@ export function createHeartGem(renderer){
  vec3 gap=wp-vec3(1.09,1.37,-11.35);
  ${response`result+=echo*(.23+.76*pow(1.-nv,2.)+.34*max(0.,flare.y));`}
  result+=landing*vec3(1.,.44,.072)*exp(-2.9*dot(gap,gap))*(.31+.69*nv);
+ ${light`
+ // Reflected light strips follow the rotating facets, not screen coordinates.
+ float skyStrip=exp(-abs(flare.y-.43+.31*flare.x)*26.);
+ float horizon=exp(-abs(flare.y+.48-.14*flare.z)*34.);
+ float edgeLight=pow(1.-nv,3.);
+ float value=dot(result,vec3(.2126,.7152,.0722));
+ result*=mix(vec3(.52,.54,.76),vec3(1.02,.99,1.02),smoothstep(.09,.72,value));
+ result+=vec3(.54,.83,1.)*skyStrip*(.34+.52*edgeLight);
+ result+=vec3(1.,.48,.29)*horizon*(.33+.41*fire);
+ result+=echo*(.16+.37*skyStrip)*edgeLight;
+ `}
  result=result/(1.+result*.49);
+ ${light`vec3 hot=max(result-.69,0.);result-=hot-hot/(1.+hot*3.35);`}
  #endif
  gl_FragColor=vec4(result,opacity);
  #include <tonemapping_fragment>

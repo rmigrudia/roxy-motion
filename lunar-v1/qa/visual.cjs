@@ -1,12 +1,13 @@
 const {chromium}=require('../../.qa-tools/node_modules/playwright-core');
 const {serve,chrome}=require('./local.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const v7=process.argv[2]==='v7';
 const v6=process.argv[2]==='v6';
 const classic=process.argv[2]==='classic';
 const baseline=process.argv[2]==='baseline';
 const root=process.argv[3]?path.resolve(process.argv[3]):path.resolve(__dirname,'../..');
-const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v7/baseline':v6?'v6/current':'v7/current');
-const reference=path.join(__dirname,classic?'reference.json':v6?'reference-v6.json':'reference-v7.json');
+const output=path.resolve(__dirname,'../proof',classic?'classic':baseline?'v8/baseline':v6?'v6/current':v7?'v7/current':'v8/current');
+const reference=path.join(__dirname,classic?'reference.json':v6?'reference-v6.json':v7?'reference-v7.json':'reference-v8.json');
 if(baseline&&fs.existsSync(reference))throw Error('Baseline already exists');
 const times=[0,3,8,9,10,12,14,18,23,25,26,27,29,33,34,36,39,43,45,48,51,53,56,60,68,74,79,83,85];
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
@@ -25,7 +26,7 @@ async function capture(url){
    let name=new URL(r.url()).pathname.slice(1);
    files.add(name.endsWith('/')?name+'index.html':name);
   });
-  await page.goto(url+'?sea&render=1'+(classic?'&classic':v6?'&v6':''));
+  await page.goto(url+'?sea&render=1'+(classic?'&classic':v6?'&v6':v7?'&v7':''));
   await page.waitForSelector('canvas[data-ready=yes]');
   await page.waitForLoadState('networkidle');
   info.renderer=await page.evaluate(()=>{
@@ -51,7 +52,7 @@ async function capture(url){
   const changes=[...new Set([...Object.keys(ref.frames),...Object.keys(frames)])].filter(k=>json(ref.frames[k])!==json(frames[k]));
   fs.writeFileSync(path.join(output,'results.json'),json({...result,changes}));
   if(changes.length)throw Error('Different frames: '+changes.join(', '));
-  if(!process.argv[3])fs.writeFileSync(path.join(__dirname,'runtime.json'),json(manifest));
+  if(!process.argv[2])fs.writeFileSync(path.join(__dirname,'runtime.json'),json(manifest));
  }
  console.log(info,Object.keys(frames).length,'frames',baseline?'captured':'matched');
  }finally{await b.close()}

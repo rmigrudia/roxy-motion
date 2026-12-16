@@ -1,4 +1,4 @@
-import {live,response} from '../response.js';
+import {live,response,light} from '../response.js';
 import * as T from '../vendor/three.js';
 const vert=`
 varying vec3 wp,N,local;
@@ -20,6 +20,14 @@ vec3 amberLight(vec3 P,vec3 normal,vec3 refl,float edge){
  return vec3(1.,.48,.12)*power*(.48+.65*max(dot(normal,L),0.)+caustic*2.4+edge);
 }
 vec3 shoulder(vec3 rgb){
+ ${light`
+ // Preserve hue as the highest channel approaches the display limit.
+ float peak=max(rgb.r,max(rgb.g,rgb.b));
+ float spill=max(peak-.78,0.);
+ float compression=spill/(1.+4.65*spill);
+ float retain=(.78+compression)/max(.78,peak);
+ rgb*=mix(1.,retain,.31);
+ `}
  vec3 h=max(rgb-.79,0.);
  return min(rgb,vec3(.79))+h/(1.+h*4.3);
 }
@@ -96,6 +104,14 @@ void main(){
  col+=amberLight(wp,n,R,line*1.45+exp(-seam.x*14.));
  col+=gold*(line*1.14+exp(-seam.x*19.)*.65)*hot;
  col+=vec3(1.,.32,.052)*awake*(rim*(.59+cut.y*.77)+.20*pow(max(0.,-R.y),6.));
+ ${light`
+ // A cool sky strip above and a warm horizon below, broken by mineral facets.
+ float stripLight=exp(-abs(R.y-.39-.12*R.x)*15.);
+ float bevel=exp(-abs(seam.x-.016)*80.);
+ col*=mix(vec3(.84,.88,1.04),vec3(1.),smoothstep(.02,.41,neb));
+ col+=vec3(.43,.71,1.)*(.35*stripLight+.18*bevel)*(.23+.77*f);
+ col+=gold*.23*exp(-abs(R.y+.18)*24.)*awake*(.42+inc.y);
+ `}
  col+=vec3(1.,.89,.78)*shine+lav*exp(-cut.x*185.)*.17;
  gl_FragColor=vec4(shoulder(col),1.);
 }`;
@@ -123,6 +139,14 @@ void main(){
  vec3 inner=mix(texture2D(sky,worldUV).rgb*vec3(.21,.19,.47)+lav*dust(worldUV*112.),texture2D(cloud,worldUV).rgb*vec3(1.14,.94,.84),awake);
  col+=amberLight(wp,n,R,f*.8);
  col+=vec3(.32,.49,.78)*exp(-abs(f-.56)*74.)*(.55+.45*R.y);
+ ${light`
+ float rimSky=smoothstep(-.32,.48,R.y);
+ float optical=1.-smoothstep(.0,.97,1.-f);
+ vec3 rimColor=mix(vec3(1.,.49,.17),vec3(.36,.69,1.),rimSky);
+ col*=exp(-vec3(.21,.13,.035)*optical);
+ col+=rimColor*(.21*optical+.32*exp(-abs(f-.62)*46.));
+ col+=vec3(.66,.83,1.)*exp(-abs(R.y-.32+.16*R.x)*45.)*(.045+.42*f);
+ `}
  col=mix(col,inner,inside);
  ${response`
  float range=length(wp.xy-vec2(-.30,.23));

@@ -1,4 +1,4 @@
-import {live,response} from './response.js';
+import {live,response,light} from './response.js';
 import * as T from './vendor/three.js';
 
 // The rear wall is rendered first. Glass samples it at the projected exit of
@@ -90,13 +90,26 @@ export function buildHall(rear,front,u){
   float pulse=exp(-abs(distanceZ-4.+id*2.)*.41);
   delta*=1.+.19*pulse;
   `}
+  ${light`
+  // Narrow dispersion on flat faces. The near bevel catches the wider spectrum.
+  float lip=exp(-border()*.31);
+  float angleFalloff=1.-clamp(abs(dot(n,I)),0.,1.);
+  vec2 prismOffset=delta*(.009+.045*lip+.033*angleFalloff*angleFalloff);
+  `}
   vec2 dst=coord+delta;
-  vec3 transmitted=vec3(texture2D(back,dst+delta*.047).r,texture2D(back,dst).g,texture2D(back,dst-delta*.047).b);
+  vec2 splitOffset=delta*.047;
+  ${light`splitOffset=prismOffset;`}
+  vec3 transmitted=vec3(texture2D(back,dst+splitOffset).r,texture2D(back,dst).g,texture2D(back,dst-splitOffset).b);
   if(id>.83)transmitted=mix(transmitted,texture2D(back,dst+.008).rgb,.48);
   float edge=border(),grazing=1.-abs(dot(n,I));
   float fres=.16+.67*pow(grazing,3.);
   vec3 r=reflect(I,n);
   vec3 tint=mix(vec3(.29,.34,.053),vec3(.036,.25,.38),smoothstep(.61,.74,id));
+  ${light`
+  float thickness=1.-exp(-min(path,5.)*.94);
+  tint=mix(tint*.62,vec3(.31,.12,.032),.48*thickness);
+  fres=.078+.79*pow(angleFalloff,3.)+.09*lip;
+  `}
   vec3 color=mix(transmitted*exp(-tint*path),env(r),fres);
   float caustic=pow(max(0.,cos(dot(world,vec3(.5,.65,.78))+id*12.+time*.23)),12.);
   vec3 light=mix(ice,amber,smoothstep(.42,.76,id));
@@ -106,6 +119,12 @@ export function buildHall(rear,front,u){
   vec3 beam=mix(light,vec3(.12,.78,1.),deep);
   color+=beam*(.05+.76*exp(-edge*2.7))*pulse;
   color=mix(color,color*vec3(.52,.94,1.14)+beam*.12,deep*.68);
+  `}
+  ${light`
+  float glint=exp(-abs(r.y+.32*r.x-.18)*28.);
+  color+=vec3(.49,.82,1.)*glint*(.08+.48*lip+.26*thickness);
+  vec3 over=max(color-.76,0.);
+  color-=over-over/(1.+over*4.);
   `}
   float fog=smoothstep(12.,72.,length(world-cameraPosition));
   gl_FragColor=vec4(mix(color,vec3(.73,.39,.36),fog*.75),1.);
